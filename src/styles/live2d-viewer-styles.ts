@@ -176,6 +176,10 @@ export const live2DViewerStyles = css`
   }
 
   #viewport {
+    height: 100%;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: start center;
     cursor: grab;
     touch-action: none;
     &:active {
