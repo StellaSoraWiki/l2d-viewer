@@ -40,7 +40,7 @@
     "lit": "^3.3.3",
     "lucide-static": "^1.61.0",
     "modern-normalize": "^3.0.1",
-    "pixi.js": "8.22.0",
+    "pixi.js": "8.23.0",
     "untitled-pixi-live2d-engine": "1.4.0"
   },
   "devDependencies": {
