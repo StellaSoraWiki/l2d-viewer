@@ -9,7 +9,8 @@
     /* eslint-disable @typescript-eslint/no-explicit-any */
 
     export const templates = {
-      's49cbb899f39d446c': `None available`,
+      's47f406f743ac9d21': `Custom background colour`,
+'s49cbb899f39d446c': `None available`,
 's5efd695469fdfbc7': `Drop ZIP file`,
 's3914cb410fca44d4': `Import`,
 'sdcf7cff5142442e6': `Toggle fullscreen`,
@@ -21,6 +22,12 @@
 's6ab73c998850c5ab': `Expression`,
 'sb32cad250448883a': `Stop recording`,
 'sa9da29c2219e79d4': `Start recording`,
+'s1efbfc3937d565bd': `Background`,
+'s38551792701db2c6': `No background`,
+'s5e3cb80d43a34044': `Black`,
+'secf3d3a7c1693e2d': `Blue`,
+'scf00d78fd5953f1c': `Green`,
+'background-custom': `Custom`,
 's0fae70085395a77b': `Export resolution`,
 'safebfdf2495fa963': `Viewport`,
 'sf0cab2483f66aa2e': `Custom`,
