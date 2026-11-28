@@ -21,7 +21,7 @@
     "README.md",
     "LICENSE"
   ],
-  "sideEffects": false,
+  "sideEffects": true,
   "scripts": {
     "fetch:deps": "node scripts/fetch-deps.mjs",
     "fetch:deps:latest": "node scripts/fetch-deps.mjs --update-npm",
