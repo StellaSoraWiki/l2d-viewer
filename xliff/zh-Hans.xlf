@@ -158,6 +158,34 @@
   <target>缩放</target>
   <note from="lit-localize">Label for keybinds; keep under 8 characters</note>
 </trans-unit>
+<trans-unit id="s1efbfc3937d565bd">
+  <source>Background</source>
+  <target>背景</target>
+</trans-unit>
+<trans-unit id="s38551792701db2c6">
+  <source>No background</source>
+  <target>无背景</target>
+</trans-unit>
+<trans-unit id="s5e3cb80d43a34044">
+  <source>Black</source>
+  <target>黑色</target>
+</trans-unit>
+<trans-unit id="secf3d3a7c1693e2d">
+  <source>Blue</source>
+  <target>蓝色</target>
+</trans-unit>
+<trans-unit id="scf00d78fd5953f1c">
+  <source>Green</source>
+  <target>绿色</target>
+</trans-unit>
+<trans-unit id="background-custom">
+  <source>Custom</source>
+  <target>自定义</target>
+</trans-unit>
+<trans-unit id="s47f406f743ac9d21">
+  <source>Custom background color</source>
+  <target>自定义背景颜色</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
