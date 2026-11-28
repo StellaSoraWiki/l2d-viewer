@@ -50,6 +50,7 @@
 'sdcf7cff5142442e6': `切换全屏`,
 'secf3d3a7c1693e2d': `蓝色`,
 'see3ba305d75e09c9': `构图指南`,
+'seeeca1734cdbf6ca': `正在加载模型`,
 'sf0cab2483f66aa2e': `自定义`,
 's07f84a07b4b98e4c': `1x`,
 's41de11f116525cf3': `1.5x`,

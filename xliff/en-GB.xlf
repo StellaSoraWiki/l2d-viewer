@@ -127,44 +127,9 @@
   <source>None available</source>
   <note from="lit-localize">Tile grid empty state</note>
 </trans-unit>
-<trans-unit id="s1efbfc3937d565bd">
-  <source>Background</source>
-</trans-unit>
-<trans-unit id="s669b18c6d2d9c95b">
-  <source>None</source>
-</trans-unit>
-<trans-unit id="s5e3cb80d43a34044">
-  <source>Black</source>
-</trans-unit>
-<trans-unit id="secf3d3a7c1693e2d">
-  <source>Blue</source>
-</trans-unit>
-<trans-unit id="scf00d78fd5953f1c">
-  <source>Green</source>
-</trans-unit>
-<trans-unit id="background-custom">
-  <source>Custom</source>
-</trans-unit>
-<trans-unit id="s47f406f743ac9d21">
-  <source>Custom background color</source>
-  <target>Custom background colour</target>
-<trans-unit id="s0a7c62ee0774fa7a">
-  <source>Stop playback</source>
-</trans-unit>
-<trans-unit id="s6631687eb24a48e4">
-  <source>Start playback</source>
-</trans-unit>
-<trans-unit id="s55cedcec0891f9f0">
-  <source>Loop playback</source>
-</trans-unit>
-<trans-unit id="sd4755728c441b538">
-  <source>Elapsed time</source>
-</trans-unit>
-<trans-unit id="s51b3d035313a9c16">
-  <source>Seek playback</source>
-</trans-unit>
-<trans-unit id="s92921878e886e36d">
-  <source>Duration</source>
+<trans-unit id="seeeca1734cdbf6ca">
+  <source>Loading model</source>
+  <target>Loading model</target>
 </trans-unit>
 </body>
 </file>
