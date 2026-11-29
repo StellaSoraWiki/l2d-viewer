@@ -1461,7 +1461,7 @@ export class Live2DViewer extends LitElement {
               selected-value=${this.backgroundPreference.selection}
               @change=${this.selectBackground}
             >
-              <stellar-button value="none">${msg('No background')}</stellar-button>
+              <stellar-button value="none">${msg('None')}</stellar-button>
               <stellar-button value="black">${msg('Black')}</stellar-button>
               <stellar-button value="blue">${msg('Blue')}</stellar-button>
               <stellar-button value="green">${msg('Green')}</stellar-button>
