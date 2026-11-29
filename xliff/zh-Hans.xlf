@@ -185,6 +185,29 @@
 <trans-unit id="s47f406f743ac9d21">
   <source>Custom background color</source>
   <target>自定义背景颜色</target>
+<trans-unit id="s0a7c62ee0774fa7a">
+  <source>Stop playback</source>
+  <target>停止播放</target>
+</trans-unit>
+<trans-unit id="s6631687eb24a48e4">
+  <source>Start playback</source>
+  <target>开始播放</target>
+</trans-unit>
+<trans-unit id="s55cedcec0891f9f0">
+  <source>Loop playback</source>
+  <target>循环播放</target>
+</trans-unit>
+<trans-unit id="sd4755728c441b538">
+  <source>Elapsed time</source>
+  <target>已播放时间</target>
+</trans-unit>
+<trans-unit id="s51b3d035313a9c16">
+  <source>Seek playback</source>
+  <target>播放位置</target>
+</trans-unit>
+<trans-unit id="s92921878e886e36d">
+  <source>Duration</source>
+  <target>时长</target>
 </trans-unit>
 </body>
 </file>

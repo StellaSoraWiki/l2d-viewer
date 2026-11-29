@@ -10,6 +10,12 @@
 
     export const templates = {
       's47f406f743ac9d21': `Custom background colour`,
+      's0a7c62ee0774fa7a': `Stop playback`,
+'s6631687eb24a48e4': `Start playback`,
+'s55cedcec0891f9f0': `Loop playback`,
+'sd4755728c441b538': `Elapsed time`,
+'s51b3d035313a9c16': `Seek playback`,
+'s92921878e886e36d': `Duration`,
 's49cbb899f39d446c': `None available`,
 's5efd695469fdfbc7': `Drop ZIP file`,
 's3914cb410fca44d4': `Import`,

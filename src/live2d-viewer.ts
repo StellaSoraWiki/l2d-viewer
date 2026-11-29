@@ -1,9 +1,9 @@
 import { LitElement, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, Graphics, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
-import { Live2DModel, Live2DPlugin, MotionPriority } from "untitled-pixi-live2d-engine/cubism";
+import { Live2DModel, Live2DPlugin } from "untitled-pixi-live2d-engine/cubism";
 import { Maximize, Minimize, MoveHorizontal, MoveVertical, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
 
 import { configureLocalization, localized, msg } from '@lit/localize';
@@ -18,6 +18,10 @@ import "./components/button-group/button-group.js";
 import type { ButtonGroupChangeDetail } from "./components/button-group/button-group.js";
 import "./components/field/field.js";
 import "./components/playback-bar/playback-bar.js";
+import type { PlaybackLoopChangeEvent, PlaybackSeekEvent, StellarPlaybackBar } from "./components/playback-bar/playback-bar.js";
+import { loadCubismMotion } from "./playback/cubism-playback.js";
+import { PlaybackController } from "./playback/playback-controller.js";
+import type { PlaybackSnapshot } from "./playback/playback-controller.js";
 import "./components/tabs/tabs.js";
 import "./components/tile-grid/tile-grid.js";
 import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
@@ -142,6 +146,11 @@ export class Live2DViewer extends LitElement {
   private overlayGraphics: Graphics | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private rootResizeObserver: ResizeObserver | null = null;
+  @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
+  @state() private playbackLoop = true;
+  private playbackController?: PlaybackController;
+  private playbackSelection?: { group: string; value: string };
+
   private recordedChunks: Blob[] = [];
   private isPanning: boolean = false;
   private abortController: AbortController = new AbortController();
@@ -249,6 +258,7 @@ export class Live2DViewer extends LitElement {
       this.rootResizeObserver.disconnect();
       this.rootResizeObserver = null;
     }
+    this.resetPlayback();
     if (this.currentModel) {
       // This fails because modelCount === 0?
       // Not sure if it leaks, debug later
@@ -286,6 +296,9 @@ export class Live2DViewer extends LitElement {
     })
 
     applyBackground(this.app.renderer, this.backgroundPreference.color);
+    this.app.ticker.add((ticker) => {
+      this.playbackController?.advance(ticker.deltaMS, this.playbackLoop);
+    });
     container.appendChild(this.app.canvas);
 
     this.rootResizeObserver = new ResizeObserver(() => {
@@ -812,13 +825,8 @@ export class Live2DViewer extends LitElement {
   }
 
   async loadModelSource(source: string | File[]): Promise<void> {
-    this.lastModelSource = source;
     if (typeof source === "string" && source !== this.modelPath) {
       this.modelPath = source;
-    }
-    if (typeof source === "string") {
-      // Reset variants when model (re)loads
-      this.modelVariants = [];
     }
     const myGeneration = ++this.loadGeneration;
     if (this.loadAbortController) this.loadAbortController.abort();
@@ -845,12 +853,7 @@ export class Live2DViewer extends LitElement {
       return;
     }
 
-    if (this.currentModel) {
-      try { this.app!.stage.removeChild(this.currentModel!); } catch { }
-      this.currentModel.destroy({ children: true });
-      this.currentModel = null;
-    }
-
+    let modelJson: typeof this.currentModelJson = null;
     let newModel: InstanceType<typeof Live2DModel> | null = null;
     try {
       if (typeof source === "string") {
@@ -861,8 +864,7 @@ export class Live2DViewer extends LitElement {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (signal.aborted || myGeneration !== this.loadGeneration) return;
-        this.currentModelJson = json;
-        this.populateMotionsAndExpressions();
+        modelJson = json;
         newModel = await Live2DModel.from(source, {
           autoHitTest: this.mouseTracking,
           autoFocus: this.mouseTracking,
@@ -875,9 +877,8 @@ export class Live2DViewer extends LitElement {
         );
         if (!modelFile) throw new Error("No model settings file found!");
         if (signal.aborted || myGeneration !== this.loadGeneration) return;
-        this.currentModelJson = JSON.parse(await modelFile.text());
+        modelJson = JSON.parse(await modelFile.text());
         if (signal.aborted || myGeneration !== this.loadGeneration) return;
-        this.populateMotionsAndExpressions();
         newModel = await Live2DModel.from(source, {
           autoHitTest: this.mouseTracking,
           autoFocus: this.mouseTracking,
@@ -902,10 +903,29 @@ export class Live2DViewer extends LitElement {
         }
         return;
       }
-      this.currentModel = newModel;
-      this.app.stage.addChild(this.currentModel!);
-      this.fitModel();
-      this.playMotion();
+      if (!newModel) return;
+      this.app.stage.addChild(newModel);
+      this.resetPlayback();
+      if (this.currentModel) {
+        this.app.stage.removeChild(this.currentModel);
+        this.currentModel.destroy({ children: true });
+      }
+      const loadedModel = newModel;
+      this.currentModel = loadedModel;
+      this.currentModelJson = modelJson;
+      this.lastModelSource = source;
+      if (typeof source === "string") this.modelVariants = [];
+      const variant = this.modelVariants.find((candidate) => candidate.files === source);
+      this.populateMotionsAndExpressions(variant?.name);
+      this.playbackController = new PlaybackController(
+        (group, index) => loadCubismMotion(loadedModel, group, index),
+        (snapshot) => this.updatePlaybackBar(snapshot),
+      );
+      if (this.isRecording) {
+        this.renderModelForExport(this.app.canvas.width, this.app.canvas.height);
+      } else {
+        this.fitModel();
+      }
       this.statusMsg = `Loaded model successfully!`;
     } catch (err: any) {
       if (signal.aborted || myGeneration !== this.loadGeneration) {
@@ -926,11 +946,11 @@ export class Live2DViewer extends LitElement {
     }
   }
 
-  private populateMotionsAndExpressions(): void {
+  private populateMotionsAndExpressions(variantGroup?: string): void {
     const fileRefs = this.currentModelJson?.FileReferences || {};
 
     this.motionGroups = Object.keys(fileRefs.Motions || {});
-    this.selectedGroup = this.motionGroups[0] || "";
+    this.selectedGroup = variantGroup ?? this.motionGroups[0] ?? "";
     this.updateMotionList();
 
     this.expressions = (fileRefs.Expressions || []).map((e: any, idx: number) => ({
@@ -965,19 +985,40 @@ export class Live2DViewer extends LitElement {
         : `Motion ${idx}`,
       value: String(idx),
     }));
-    this.selectedMotion = this.motions[0]?.value || "";
+    this.selectedMotion = this.playbackSelection?.group === this.selectedGroup
+      ? this.playbackSelection.value
+      : "";
   }
 
-  private playMotion(): void {
-    if (!this.currentModel || !this.selectedGroup || !this.selectedMotion)
-      return;
-    const index = Number.parseInt(this.selectedMotion, 10);
-    if (!Number.isNaN(index))
-      this.currentModel.motion(
-        this.selectedGroup,
-        index,
-        MotionPriority.FORCE
-      );
+  private resetPlayback(): void {
+    this.playbackController?.dispose();
+    this.playbackController = undefined;
+    this.playbackSelection = undefined;
+    this.selectedMotion = "";
+    this.updatePlaybackBar({ currentTime: 0, duration: 0, playing: false });
+  }
+
+  private updatePlaybackBar({ currentTime, duration, playing }: PlaybackSnapshot): void {
+    const bar = this.playbackBar;
+    if (!bar) return;
+
+    bar.currentTime = currentTime;
+    bar.duration = duration;
+    bar.playing = playing;
+  }
+
+  private async playMotion(group: string, value: string): Promise<void> {
+    const controller = this.playbackController;
+    if (!controller) return;
+
+    try {
+      if (!await controller.selectMotion(group, Number(value))) return;
+      if (this.playbackController !== controller) return;
+      this.playbackSelection = { group, value };
+      if (this.selectedGroup === group) this.selectedMotion = value;
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   private playExpression(): void {
@@ -1140,6 +1181,7 @@ export class Live2DViewer extends LitElement {
   private handleViewportKeydown(e: KeyboardEvent): void {
     if (!this.isViewportControlKey(e.code)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.playbackBar && e.composedPath().includes(this.playbackBar)) return;
     const tag = this.shadowRoot!.activeElement?.tagName;
     const isTyping =
       tag === "INPUT" ||
@@ -1336,6 +1378,15 @@ export class Live2DViewer extends LitElement {
 
       <aside class="elevation-3" part="controls" data-testid="controls">
         <section class="panel" part="panel">
+          <stellar-playback-bar
+            .loop=${this.playbackLoop}
+            @play=${() => this.playbackController?.play()}
+            @pause=${() => this.playbackController?.pause()}
+            @seek=${(event: PlaybackSeekEvent) => this.playbackController?.seek(event.detail.currentTime)}
+            @scrub-start=${() => this.playbackController?.beginScrub()}
+            @scrub-end=${() => this.playbackController?.endScrub()}
+            @loop-change=${(event: PlaybackLoopChangeEvent) => { this.playbackLoop = event.detail.loop; }}
+          ></stellar-playback-bar>
           <div class="stack" part="stack" data-testid="motion-group-collection">
             <span class="section-label" part="section-label">${msg('Motion Group', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' })}</span>
             ${this.renderTileGrid(
@@ -1345,14 +1396,12 @@ export class Live2DViewer extends LitElement {
           if (this.modelVariants.length > 1) {
             const variant = this.modelVariants.find((v) => v.name === g);
             if (variant) {
-              this.selectedGroup = g;
               void this.loadModelSource(variant.files);
               return;
             }
           }
           this.selectedGroup = g;
           this.updateMotionList();
-          this.playMotion();
         }
       )}
           </div>
@@ -1362,8 +1411,7 @@ export class Live2DViewer extends LitElement {
         this.motions,
         this.selectedMotion,
         (mVal: string) => {
-          this.selectedMotion = mVal;
-          this.playMotion();
+          void this.playMotion(this.selectedGroup, mVal);
         },
         (m) => m.label,
         (m) => m.value

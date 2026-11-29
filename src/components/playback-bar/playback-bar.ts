@@ -1,4 +1,6 @@
 import { css, html, LitElement } from "lit";
+import { localized, msg } from "@lit/localize";
+import { live } from "lit/directives/live.js";
 import { customElement, property } from "lit/decorators.js";
 
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
@@ -32,14 +34,24 @@ export interface StellarPlaybackBarEventMap {
   pause: PlaybackPauseEvent;
   seek: PlaybackSeekEvent;
   "loop-change": PlaybackLoopChangeEvent;
+  "scrub-start": CustomEvent;
+  "scrub-end": CustomEvent;
 }
 
+@localized()
 @customElement("stellar-playback-bar")
 export class StellarPlaybackBar extends LitElement {
   @property({ type: Number }) currentTime = 0;
   @property({ type: Number }) duration = 0;
   @property({ type: Boolean }) playing = false;
   @property({ type: Boolean }) loop = false;
+
+  private scrubListeners?: AbortController;
+
+  override disconnectedCallback(): void {
+    this.stopScrub();
+    super.disconnectedCallback();
+  }
 
   static override styles = [
     modernNormalizeStyles,
@@ -52,14 +64,14 @@ export class StellarPlaybackBar extends LitElement {
 
       .playback-bar {
         inline-size: 100%;
-        padding: 8px 12px;
+        padding: 8px 0;
       }
 
       .controls {
         display: flex;
         align-items: center;
         inline-size: 100%;
-        gap: 10px;
+        gap: min(10px, 2%);
         padding-inline: 4px;
         border-radius: var(--stellar-radius-full);
         background: var(--stellar-base);
@@ -119,7 +131,7 @@ export class StellarPlaybackBar extends LitElement {
         flex: 1 1 auto;
         inline-size: 100%;
         block-size: var(--stellar-min-touch-target);
-        min-inline-size: 4rem;
+        min-inline-size: 0;
         margin: 0;
         padding: 0;
         border: 0;
@@ -136,7 +148,8 @@ export class StellarPlaybackBar extends LitElement {
   override render() {
     const max = Math.max(0, Number.isFinite(this.duration) ? this.duration : 0);
     const value = Math.min(Math.max(0, Number.isFinite(this.currentTime) ? this.currentTime : 0), max);
-    const playLabel = this.playing ? "Pause playback" : "Play playback";
+    const playLabel = this.playing ? msg("Stop playback") : msg("Start playback");
+    const loopLabel = msg("Loop playback");
 
     return html`
       <div class="playback-bar">
@@ -147,32 +160,33 @@ export class StellarPlaybackBar extends LitElement {
             type="button"
             aria-label=${playLabel}
             title=${playLabel}
+            ?disabled=${max <= 0}
             @click=${this.handlePlayPause}
           >
             ${this.playing
               ? html`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentcolor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pause preview-icon"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg>`
               : html`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentcolor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play preview-icon"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>`}
           </button>
-          <span class="time" aria-label="Elapsed time">${formatPlaybackTime(value)}</span>
-          <label class="visually-hidden" for="seek-slider">Seek playback</label>
+          <span class="time" aria-label=${msg("Elapsed time")}>${formatPlaybackTime(value)}</span>
+          <label class="visually-hidden" for="seek-slider">${msg("Seek playback")}</label>
           <input
             id="seek-slider"
             type="range"
             min="0"
             max=${max}
-            step="0.1"
-            .value=${String(value)}
-            aria-label="Seek playback"
+            step="any"
+            .value=${live(String(value))}
             aria-valuetext=${formatPlaybackTime(value)}
             ?disabled=${max <= 0}
             @input=${this.handleSeek}
+            @pointerdown=${this.startScrub}
           />
-          <span class="time" aria-label="Duration">${formatPlaybackTime(max)}</span>
+          <span class="time" aria-label=${msg("Duration")}>${formatPlaybackTime(max)}</span>
           <button
             class="focus-ring"
             type="button"
-            aria-label="Loop playback"
-            title="Loop playback"
+            aria-label=${loopLabel}
+            title=${loopLabel}
             aria-pressed=${this.loop}
             @click=${this.handleLoopChange}
           >
@@ -201,12 +215,39 @@ export class StellarPlaybackBar extends LitElement {
     this.dispatchEvent(event);
   };
 
+  private startScrub = (event: PointerEvent): void => {
+    if (!event.isPrimary || event.button !== 0 || this.scrubListeners) return;
+    const view = this.ownerDocument.defaultView;
+    if (!view) return;
+
+    const listeners = new AbortController();
+    this.scrubListeners = listeners;
+    const finish = (end: PointerEvent) => {
+      if (end.pointerId === event.pointerId) this.stopScrub();
+    };
+    const options = { signal: listeners.signal, capture: true };
+    view.addEventListener("pointerup", finish, options);
+    view.addEventListener("pointercancel", finish, options);
+    view.addEventListener("blur", this.stopScrub, { signal: listeners.signal });
+    this.dispatchEvent(new CustomEvent("scrub-start", { bubbles: true, composed: true }));
+  };
+
+  private stopScrub = (): void => {
+    if (!this.scrubListeners) return;
+    this.scrubListeners.abort();
+    this.scrubListeners = undefined;
+    this.dispatchEvent(new CustomEvent("scrub-end", { bubbles: true, composed: true }));
+  };
+
   private handleSeek = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
+    const time = input.valueAsNumber;
+    const max = Number(input.max);
+    const currentTime = max - time <= max * Number.EPSILON * 4 ? max : time;
     this.dispatchEvent(new CustomEvent<PlaybackSeekEventDetail>("seek", {
       bubbles: true,
       composed: true,
-      detail: { currentTime: Number(input.value) },
+      detail: { currentTime },
     }));
   };
 
