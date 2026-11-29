@@ -29,7 +29,7 @@
 'sb32cad250448883a': `Stop recording`,
 'sa9da29c2219e79d4': `Start recording`,
 's1efbfc3937d565bd': `Background`,
-'s38551792701db2c6': `No background`,
+'s669b18c6d2d9c95b': `None`,
 's5e3cb80d43a34044': `Black`,
 'secf3d3a7c1693e2d': `Blue`,
 'scf00d78fd5953f1c': `Green`,

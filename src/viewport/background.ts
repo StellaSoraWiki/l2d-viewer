@@ -38,7 +38,7 @@ interface BackgroundRenderer {
 
 export function applyBackground(renderer: BackgroundRenderer, color: string | null): void {
   const { background } = renderer;
-  if (color !== null) background.color = Number.parseInt(color.slice(1), 16);
+  background.color = color === null ? 0 : Number.parseInt(color.slice(1), 16);
   background.alpha = color === null ? 0 : 1;
   background.clearBeforeRender = true;
 }

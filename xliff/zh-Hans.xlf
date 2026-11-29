@@ -162,9 +162,9 @@
   <source>Background</source>
   <target>背景</target>
 </trans-unit>
-<trans-unit id="s38551792701db2c6">
-  <source>No background</source>
-  <target>无背景</target>
+<trans-unit id="s669b18c6d2d9c95b">
+  <source>None</source>
+  <target>无</target>
 </trans-unit>
 <trans-unit id="s5e3cb80d43a34044">
   <source>Black</source>
