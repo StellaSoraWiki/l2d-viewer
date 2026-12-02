@@ -145,13 +145,13 @@ export class Live2DViewer extends LitElement {
   private lastModelSource: string | File[] | null = null;
   private overlayGraphics: Graphics | null = null;
   private mediaRecorder: MediaRecorder | null = null;
+  private captureSize: ExportDimensions | null = null;
   private rootResizeObserver: ResizeObserver | null = null;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @state() private playbackLoop = true;
   private playbackController?: PlaybackController;
   private playbackSelection?: { group: string; value: string };
 
-  private recordedChunks: Blob[] = [];
   private isPanning: boolean = false;
   private abortController: AbortController = new AbortController();
   private loadGeneration = 0;
@@ -240,6 +240,7 @@ export class Live2DViewer extends LitElement {
       this.mediaRecorder = null;
       this.isRecording = false;
     }
+    this.captureSize = null;
     this.destroyPixi();
   }
 
@@ -287,7 +288,6 @@ export class Live2DViewer extends LitElement {
 
     this.app = new Application();
     await this.app.init({
-      resizeTo: this,
       resolution: this.getResolutionValue(),
       autoDensity: true,
       antialias: true,
@@ -306,6 +306,8 @@ export class Live2DViewer extends LitElement {
     });
 
     this.rootResizeObserver.observe(this);
+    this.resizeRenderer();
+    window.addEventListener("resize", () => this.resizeRenderer(), { signal: this.abortController.signal });
   }
 
   private selectBackground(event: CustomEvent<ButtonGroupChangeDetail>): void {
@@ -404,7 +406,7 @@ export class Live2DViewer extends LitElement {
             this.panY = nextPinch.pan.y;
           }
         }
-        this.updateView();
+        this.fitModel();
         return;
       }
 
@@ -417,7 +419,7 @@ export class Live2DViewer extends LitElement {
       );
       this.panX = nextPan.x;
       this.panY = nextPan.y;
-      this.updateView();
+      this.fitModel();
     }, { signal: this.abortController.signal });
 
     const stopPointer = (e: Event) => {
@@ -486,7 +488,7 @@ export class Live2DViewer extends LitElement {
         this.panX = nextView.pan.x;
         this.panY = nextView.pan.y;
         this.scale = nextView.scale;
-        this.updateView();
+        this.fitModel();
       },
       { passive: false, signal: this.abortController.signal }
     );
@@ -547,15 +549,6 @@ export class Live2DViewer extends LitElement {
     }, { signal: this.abortController.signal });
   }
 
-  private updateView(): void {
-    if (this.isRecording) {
-      const target = this.getExportDimensions();
-      this.renderModelForExport(target.width, target.height);
-    } else {
-      this.fitModel();
-    }
-  }
-
   private resetView(): void {
     this.panX = 0;
     this.panY = 0;
@@ -573,24 +566,10 @@ export class Live2DViewer extends LitElement {
     return this.clientWidth < 768;
   }
 
-  private getSmallScreenSheetHeightPx(): number {
-    const raw =
-      getComputedStyle(this)
-        .getPropertyValue("--small-screen-sheet-height")
-        .trim() || "40%";
-    if (raw.endsWith("vh")) return Math.round((parseFloat(raw) / 100) * this.clientHeight);
-    if (raw.endsWith("px")) return Math.round(parseFloat(raw));
-    if (raw.endsWith("dvh") || raw.endsWith("svh") || raw.endsWith("lvh"))
-      return Math.round((parseFloat(raw) / 100) * this.clientHeight);
-    const n = parseFloat(raw);
-    return Number.isFinite(n) ? Math.round(n) : Math.round(this.clientHeight * 40 / 100);
-  }
-
   private getVisibleViewportHeight(): number {
-    if (this.isSmallScreen()) {
-      return Math.max(0, this.clientHeight - this.getSmallScreenSheetHeightPx());
-    }
-    return this.clientHeight;
+    if (!this.isSmallScreen()) return this.clientHeight;
+    const sheet = this.renderRoot.querySelector("aside");
+    return Math.max(0, sheet?.offsetTop ?? this.clientHeight);
   }
 
   private getExportDimensions(): ExportDimensions {
@@ -616,6 +595,9 @@ export class Live2DViewer extends LitElement {
       vh = this.isSmallScreen()
         ? this.getVisibleViewportHeight()
         : this.clientHeight;
+    if (this.captureSize) {
+      return getFramingBounds({ width: vw, height: vh }, this.captureSize);
+    }
     if (this.exportResolution === "viewport")
       return { x: 0, y: 0, width: vw, height: vh };
 
@@ -687,6 +669,10 @@ export class Live2DViewer extends LitElement {
   }
 
   private fitModel(): void {
+    if (this.captureSize) {
+      this.renderModelForExport(this.captureSize.width, this.captureSize.height);
+      return;
+    }
     if (!this.currentModel) return;
     this.currentModel.scale.set(1);
     const bounds = this.currentModel.getLocalBounds();
@@ -711,6 +697,7 @@ export class Live2DViewer extends LitElement {
   private renderModelForExport(exportW: number, exportH: number): void {
     if (!this.currentModel) return;
     const frame = this.getFrameBounds();
+    if (frame.width <= 0 || frame.height <= 0) return;
     const scaleMultiplier = exportH / frame.height;
 
     this.currentModel.scale.set(1);
@@ -731,97 +718,124 @@ export class Live2DViewer extends LitElement {
     this.currentModel.position.set(position.x, position.y);
   }
 
+  private applyExportSize(target: ExportDimensions): void {
+    if (!this.app) return;
+    if (target.width <= 0 || target.height <= 0) throw new Error("Capture area is empty");
+    this.captureSize = target;
+    if (this.overlayGraphics) this.overlayGraphics.visible = false;
+    this.app.renderer.resize(target.width, target.height, 1);
+    this.resizeRenderer();
+  }
+
+  private fitCaptureCanvas(target: ExportDimensions): void {
+    if (!this.app) return;
+    const height = this.getVisibleViewportHeight();
+    const scale = Math.min(this.clientWidth / target.width, height / target.height);
+    const style = this.app.canvas.style;
+    style.width = `${target.width * scale}px`;
+    style.height = `${target.height * scale}px`;
+    style.marginBlockStart = `${(height - target.height * scale) / 2}px`;
+  }
+
+  private restoreViewportSize(): void {
+    this.captureSize = null;
+    if (!this.app) return;
+    const style = this.app.canvas.style;
+    style.removeProperty("width");
+    style.removeProperty("height");
+    style.removeProperty("margin-block-start");
+    if (this.overlayGraphics) this.overlayGraphics.visible = true;
+    this.resizeRenderer();
+  }
+
   async captureScreenshot(): Promise<void> {
-    if (!this.app || !this.currentModel) return;
+    if (!this.app || !this.currentModel || this.captureSize) return;
+    const app = this.app;
     const target = this.getExportDimensions();
-    const origW = this.clientWidth,
-      origH = this.clientHeight,
-      origRes = this.app.renderer.resolution;
-
-    if (this.overlayGraphics) this.overlayGraphics!.visible = false;
-
-    this.app.renderer.resolution = 1;
-    this.app.renderer.resize(target.width, target.height);
-    this.renderModelForExport(target.width, target.height);
-    this.app.render();
-
-    const canvasBlob: Blob = await new Promise((resolve, reject) => {
-      this.app!.canvas.toBlob((blob) => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject();
-        }
-      }, "image/png");
-    })
-
-    const link = document.createElement("a");
-    link.download = `live2d-snapshot-${target.width}x${target.height}-${Date.now()}.png`;
-    link.href = URL.createObjectURL(canvasBlob);
-    link.click();
-
-    this.app.renderer.resolution = origRes;
-    this.app.renderer.resize(origW, origH);
-    if (this.overlayGraphics) this.overlayGraphics!.visible = true;
-    this.fitModel();
-
-    this.statusMsg = `Saved screenshot (${target.width}x${target.height})`;
+    try {
+      this.applyExportSize(target);
+      app.render();
+      const canvasBlob = await new Promise<Blob>((resolve, reject) => {
+        app.canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("Canvas could not be encoded"));
+        }, "image/png");
+      });
+      if (this.app !== app) return;
+      this.downloadCapture(canvasBlob, `live2d-snapshot-${target.width}x${target.height}-${Date.now()}.png`);
+      this.statusMsg = `Saved screenshot (${target.width}x${target.height})`;
+    } catch (error) {
+      this.statusMsg = `Screenshot failed: ${error instanceof Error ? error.message : error}`;
+    } finally {
+      if (this.app === app) this.restoreViewportSize();
+    }
   }
 
   toggleRecording(): void {
     if (this.isRecording) {
-      if (this.mediaRecorder) this.mediaRecorder.stop();
-      this.isRecording = false;
+      if (this.mediaRecorder?.state === "recording") this.mediaRecorder.stop();
     } else {
       this.startRecording();
     }
   }
 
   startRecording(): void {
-    if (!this.app || !this.currentModel) return;
+    if (!this.app || !this.currentModel || this.captureSize) return;
+    if (typeof MediaRecorder === "undefined" || typeof this.app.canvas.captureStream !== "function") {
+      this.statusMsg = "Video recording is unavailable in this browser";
+      return;
+    }
 
     const target = this.getExportDimensions();
-    if (this.overlayGraphics) this.overlayGraphics!.visible = false;
+    let stream: MediaStream | undefined;
+    try {
+      this.applyExportSize(target);
+      const mimeType = ["video/webm;codecs=vp9", "video/webm", "video/mp4"]
+        .find((type) => MediaRecorder.isTypeSupported(type));
+      stream = this.app.canvas.captureStream(60);
+      const recorder = new MediaRecorder(stream, { mimeType });
+      const chunks: Blob[] = [];
+      const signal = this.abortController.signal;
+      recorder.addEventListener("dataavailable", (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      }, { signal });
+      const finishRecording = () => {
+        recorder.stream.getTracks().forEach((track) => track.stop());
+        this.mediaRecorder = null;
+        this.isRecording = false;
+        this.restoreViewportSize();
+      };
+      recorder.addEventListener("error", () => {
+        finishRecording();
+        this.statusMsg = "Recording failed";
+      }, { once: true, signal });
+      recorder.addEventListener("stop", () => {
+        if (this.mediaRecorder !== recorder) return;
+        finishRecording();
 
-    this.app.renderer.resolution = 1;
-    this.app.renderer.resize(target.width, target.height);
-    this.renderModelForExport(target.width, target.height);
+        const blob = new Blob(chunks, { type: recorder.mimeType });
+        const extension = recorder.mimeType.startsWith("video/mp4") ? "mp4" : "webm";
+        this.downloadCapture(blob, `live2d-recording-${target.width}x${target.height}-${Date.now()}.${extension}`);
+        this.statusMsg = "Video export complete!";
+      }, { once: true, signal });
+      recorder.start();
+      this.mediaRecorder = recorder;
+      this.isRecording = true;
+      this.statusMsg = `Recording video (${target.width}x${target.height})...`;
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      this.restoreViewportSize();
+      this.statusMsg = `Recording failed: ${error instanceof Error ? error.message : error}`;
+    }
+  }
 
-    this.recordedChunks = [];
-    let mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-      ? "video/webm;codecs=vp9"
-      : "video/webm";
-
-    this.mediaRecorder = new MediaRecorder(
-      this.app.canvas.captureStream(60),
-      { mimeType }
-    );
-    this.mediaRecorder.addEventListener("dataavailable", (e: BlobEvent) => {
-      if (e.data.size > 0) this.recordedChunks.push(e.data);
-    }, { signal: this.abortController.signal });
-    this.mediaRecorder.addEventListener("stop", () => {
-      const blob = new Blob(this.recordedChunks, { type: mimeType });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `live2d-recording-${target.width}x${target.height}-${Date.now()}.webm`;
-      a.click();
-
-      this.app!.renderer.resolution = this.getResolutionValue();
-      this.app!.renderer.resize(this.clientWidth, this.clientHeight);
-      if (this.overlayGraphics) this.overlayGraphics!.visible = true;
-      this.fitModel();
-      this.statusMsg = "Video export complete!";
-    }, { signal: this.abortController.signal });
-
-    this.abortController.signal.addEventListener("abort", () => {
-      try { if (this.mediaRecorder && this.mediaRecorder.state !== "inactive") this.mediaRecorder.stop(); } catch { }
-      try { this.mediaRecorder!.stream.getTracks().forEach((tr) => tr.stop()); } catch { }
-      this.mediaRecorder = null;
-      this.isRecording = false;
-    }, { once: true, signal: this.abortController.signal });
-    this.mediaRecorder.start();
-    this.isRecording = true;
-    this.statusMsg = `Recording video (${target.width}x${target.height})...`;
+  private downloadCapture(blob: Blob, filename: string): void {
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   async loadModelSource(source: string | File[]): Promise<void> {
@@ -921,11 +935,7 @@ export class Live2DViewer extends LitElement {
         (group, index) => loadCubismMotion(loadedModel, group, index),
         (snapshot) => this.updatePlaybackBar(snapshot),
       );
-      if (this.isRecording) {
-        this.renderModelForExport(this.app.canvas.width, this.app.canvas.height);
-      } else {
-        this.fitModel();
-      }
+      this.fitModel();
       this.statusMsg = `Loaded model successfully!`;
     } catch (err: any) {
       if (signal.aborted || myGeneration !== this.loadGeneration) {
@@ -1028,9 +1038,12 @@ export class Live2DViewer extends LitElement {
   }
 
   private resizeRenderer(): void {
-    if (!this.app || this.isRecording) return;
-    this.app.renderer.resolution = this.getResolutionValue();
-    this.app.renderer.resize(this.clientWidth, this.clientHeight);
+    if (!this.app?.renderer) return;
+    if (this.captureSize) {
+      this.fitCaptureCanvas(this.captureSize);
+    } else {
+      this.app.renderer.resize(this.clientWidth, this.clientHeight, this.getResolutionValue());
+    }
     this.fitModel();
   }
 
@@ -1285,7 +1298,7 @@ export class Live2DViewer extends LitElement {
     this.panX += Math.round(-deltaX * panSpeed);
     this.panY += Math.round(deltaY * panSpeed);
 
-    this.updateView();
+    this.fitModel();
   }
 
   private renderTileGrid<T>(
