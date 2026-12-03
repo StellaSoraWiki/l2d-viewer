@@ -25,6 +25,73 @@ test('screenshot exports the selected resolution and restores the preview', asyn
   expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual(original);
 });
 
+test('zoomed mobile framing uses the visible viewport above the sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 340 });
+  const viewer = page.getByTestId('viewer');
+  await viewer.evaluate((el: Live2DViewer) => {
+    el.exportResolution = '720p';
+    el.scale = 6;
+    el.panX = 20;
+    el.panY = -30;
+  });
+
+  const guide = viewer.locator('.framing-overlay > div');
+  await expect(guide).toBeVisible();
+  const frame = (await guide.boundingBox())!;
+  const host = (await viewer.boundingBox())!;
+  const sheet = (await viewer.locator('aside').boundingBox())!;
+  expect(frame.y + frame.height / 2).toBeCloseTo((host.y + sheet.y) / 2, 1);
+  expect(frame.width / frame.height).toBeCloseTo(16 / 9, 2);
+
+  const downloading = page.waitForEvent('download');
+  const camera = await viewer.evaluate(async (el: Live2DViewer) => {
+    const { currentModel: model } = el as unknown as { currentModel: { x: number; y: number } };
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    const opening = el.shadowRoot!.querySelector('.framing-overlay > div')!.getBoundingClientRect();
+    const viewport = canvas.getBoundingClientRect();
+    const guideCenter = {
+      x: (model.x + viewport.left - opening.left) / opening.width,
+      y: (model.y + viewport.top - opening.top) / opening.height,
+    };
+    let snapshot = { x: 0, y: 0 };
+    const toBlob = canvas.toBlob;
+    canvas.toBlob = (...args) => {
+      snapshot = { x: model.x / canvas.width, y: model.y / canvas.height };
+      toBlob.call(canvas, ...args);
+    };
+    try {
+      await el.captureScreenshot();
+    } finally {
+      delete (canvas as Partial<HTMLCanvasElement>).toBlob;
+    }
+    return { guideCenter, snapshot };
+  });
+  const png = await readFile((await (await downloading).path())!);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1280, 720]);
+  expect(await guide.boundingBox()).toEqual(frame);
+  expect(camera.snapshot.x).toBeCloseTo(camera.guideCenter.x, 3);
+  expect(camera.snapshot.y).toBeCloseTo(camera.guideCenter.y, 3);
+
+  const canvas = viewer.locator('canvas');
+  if (await supportsWebMRecording(canvas)) {
+    const recording = await viewer.evaluate((el: Live2DViewer) => {
+      el.startRecording();
+      const { currentModel: model } = el as unknown as { currentModel: { x: number; y: number } };
+      const canvas = el.shadowRoot!.querySelector('canvas')!;
+      return { x: model.x / canvas.width, y: model.y / canvas.height };
+    });
+    expect(recording.x).toBeCloseTo(camera.snapshot.x, 4);
+    expect(recording.y).toBeCloseTo(camera.snapshot.y, 4);
+    await expect(guide).toBeHidden();
+    const preview = (await canvas.boundingBox())!;
+    expect(preview.x).toBeCloseTo(frame.x, 1);
+    expect(preview.y).toBeCloseTo(frame.y, 1);
+    expect(preview.width).toBeCloseTo(frame.width, 1);
+    expect(preview.height).toBeCloseTo(frame.height, 1);
+    await viewer.evaluate((el: Live2DViewer) => el.toggleRecording());
+  }
+});
+
 test('recording preview fits after resize and preserves its capture resolution', async ({ page }) => {
   test.setTimeout(45000);
   const viewer = page.getByTestId('viewer');

@@ -33,6 +33,11 @@ export const live2DViewerStyles = css`
   }
 
   canvas {
+    position: absolute;
+    inset: 0 auto auto 0;
+    transform-origin: top left;
+    translate: 0 0;
+    scale: 1;
     display: block;
     width: 100%;
     height: 100%;
@@ -177,9 +182,8 @@ export const live2DViewerStyles = css`
 
   #viewport {
     height: 100%;
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    place-items: start center;
+    position: relative;
+    overflow: clip;
     cursor: grab;
     touch-action: none;
     &:active {
@@ -189,6 +193,21 @@ export const live2DViewerStyles = css`
     outline: 1px dotted var(--primary-color);
     outline-offset: calc(var(--space) * -2);
     }
+  }
+
+  .framing-overlay {
+    position: absolute;
+    inset: 0 0 auto;
+    overflow: clip;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .framing-overlay > div {
+    position: absolute;
+    box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
+    outline: 1px solid #10cfcc;
+    outline-offset: -1px;
   }
 
   .model-load-overlay {
