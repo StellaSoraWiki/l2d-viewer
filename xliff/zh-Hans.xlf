@@ -219,6 +219,10 @@
   <source>Duration</source>
   <target>时长</target>
 </trans-unit>
+<trans-unit id="layer-preview-toggle">
+  <source>Highlight layer on hover</source>
+  <target>悬停时高亮图层</target>
+</trans-unit>
 <trans-unit id="layers-heading">
   <source>Layers</source>
   <target>图层</target>

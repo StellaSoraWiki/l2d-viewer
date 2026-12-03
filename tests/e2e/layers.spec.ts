@@ -15,6 +15,7 @@ test("keeps the Layers heading and slotted actions aligned in a narrow embed", a
   const heading = header.getByRole("heading", { name: "Layers" });
   await expect(heading).toBeVisible();
   await expect(header.getByRole("button", { name: "Reset layers" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Highlight layer on hover" })).toBeVisible();
 
   await panel.evaluate(el => {
     const action = document.createElement("button");

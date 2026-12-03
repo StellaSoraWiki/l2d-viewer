@@ -90,5 +90,6 @@
 'layers-reset-cancel': `取消`,
 'layers-reset-heading': `重置图层？`,
 'layers-reset-label': `重置图层`,
+'layer-preview-toggle': `悬停时高亮图层`,
     };
   
