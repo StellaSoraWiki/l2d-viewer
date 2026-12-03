@@ -12,6 +12,34 @@ test.describe('Core logic', () => {
     await loadFixture(page);
   });
 
+  for (const disableWebGPU of [false, true]) {
+    test(disableWebGPU ? 'skips WebGPU when prefers-webgpu is false' : 'tries WebGPU by default and falls back to WebGL', async ({ page }) => {
+      await page.addInitScript(() => {
+        window.sessionStorage.setItem('webgpu-attempted', 'false');
+        Object.defineProperty(navigator, 'gpu', {
+          value: {
+            requestAdapter: async () => {
+              window.sessionStorage.setItem('webgpu-attempted', 'true');
+              return null;
+            },
+          },
+        });
+      });
+      if (disableWebGPU) {
+        await page.route('**/', async route => {
+          const response = await route.fetch();
+          const body = (await response.text()).replace('<live2d-viewer ', '<live2d-viewer prefers-webgpu="false" ');
+          await route.fulfill({ response, body });
+        });
+      }
+
+      await loadFixture(page);
+      const canvas = page.getByTestId('viewer').locator('canvas');
+      expect(await canvas.evaluate(el => !!el.getContext('webgl2') || !!el.getContext('webgl'))).toBe(true);
+      expect(await page.evaluate(() => sessionStorage.getItem('webgpu-attempted'))).toBe(String(!disableWebGPU));
+    });
+  }
+
   test('stages the loading fades separately for each request', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const viewer = await gotoViewer(page);
