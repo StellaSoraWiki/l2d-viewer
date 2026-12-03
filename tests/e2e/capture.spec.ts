@@ -91,11 +91,11 @@ test.describe('high-density exports', () => {
     const viewer = page.getByTestId('viewer');
     const canvas = viewer.locator('canvas');
     test.skip(!await supportsWebMRecording(canvas), 'This browser cannot record a canvas to WebM');
-    await viewer.evaluate(async (el: Live2DViewer) => {
+    await viewer.evaluate((el: Live2DViewer) => {
       el.exportResolution = 'viewport';
-      el.resolution = '1';
-      await el.updateComplete;
     });
+    await viewer.locator('summary').filter({ hasText: 'Advanced' }).click();
+    await viewer.locator('#displayResolutionSelect').selectOption('1');
     const original = await canvas.evaluate((el: HTMLCanvasElement) => {
       const { width, height } = el.getBoundingClientRect();
       return { css: [width, height], pixels: [el.width, el.height] };
