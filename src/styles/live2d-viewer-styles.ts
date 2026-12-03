@@ -257,27 +257,9 @@ export const live2DViewerStyles = css`
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .model-load-overlay::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        110deg,
-        transparent 20%,
-        color-mix(in oklab, var(--fg-color) 16%, transparent) 50%,
-        transparent 80%
-      );
-      animation: model-load-shimmer 1.8s ease-in-out 2 both;
-    }
-
     .model-load-ring {
       animation: model-load-spin 0.9s linear var(--model-load-spinner-delay) 5;
     }
-  }
-
-  @keyframes model-load-shimmer {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(100%); }
   }
 
   @keyframes model-load-spin {
