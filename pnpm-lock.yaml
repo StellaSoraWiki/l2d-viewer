@@ -128,8 +128,8 @@ importers:
         specifier: 8.22.0
         version: 8.22.0
       untitled-pixi-live2d-engine:
-        specifier: 1.4.0
-        version: 1.4.0(@pixi/sound@6.0.1(pixi.js@8.22.0))(pixi.js@8.22.0)
+        specifier: 1.5.0
+        version: 1.5.0(@pixi/sound@6.0.1(pixi.js@8.22.0))(pixi.js@8.22.0)
     devDependencies:
       '@lit/localize-tools':
         specifier: ^0.8.2
@@ -809,8 +809,8 @@ packages:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
 
-  untitled-pixi-live2d-engine@1.4.0:
-    resolution: {integrity: sha512-Jh5ROMR9/etaI2I4Ssq63CLS1c3kZyLI1nQatM7LgfBRAOEEJVML9hWx50yUZcSyB5AO9rICbr0jTK3h2E/SAQ==}
+  untitled-pixi-live2d-engine@1.5.0:
+    resolution: {integrity: sha512-sHDKZs93u6YMOBZn3NrfZn9yeKxOCBgeDsY2sTK6QcLReSw0d8OnJcNV32HiipB6J2wK7EjYreRahr2XlfZJdA==}
     peerDependencies:
       '@pixi/sound': ^6.0.1
       pixi.js: ^8.13.1
@@ -1439,7 +1439,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  untitled-pixi-live2d-engine@1.4.0(@pixi/sound@6.0.1(pixi.js@8.22.0))(pixi.js@8.22.0):
+  untitled-pixi-live2d-engine@1.5.0(@pixi/sound@6.0.1(pixi.js@8.22.0))(pixi.js@8.22.0):
     dependencies:
       '@pixi/sound': 6.0.1(pixi.js@8.22.0)
       pixi.js: 8.22.0
