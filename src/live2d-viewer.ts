@@ -1,5 +1,6 @@
 import { LitElement, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, extensions } from "pixi.js";
@@ -51,6 +52,17 @@ import {
 } from "./viewport/pointer-gesture-state.js";
 import type { PinchGesture } from "./viewport/pointer-gesture-state.js";
 
+import {
+  dispatchViewerKey,
+  getCameraKeyDelta,
+  getShortcutHint,
+} from "./shortcuts/viewer-shortcuts.js";
+import type { ViewerShortcutId } from "./shortcuts/viewer-shortcuts.js";
+
+function renderShortcutHint(id: ViewerShortcutId, part?: string) {
+  return getShortcutHint(id).map(key => html`<kbd part=${ifDefined(part)}>${key}</kbd>`);
+}
+
 export const { getLocale, setLocale } = configureLocalization({
   sourceLocale,
   targetLocales,
@@ -84,13 +96,6 @@ interface ExportDimensions {
 interface TouchPoint {
   x: number;
   y: number;
-}
-
-function isEditingField(event: KeyboardEvent): boolean {
-  return event.composedPath().some(target =>
-    target instanceof HTMLElement &&
-    (target.matches("input, textarea, select") || target.isContentEditable)
-  );
 }
 
 function syncLocale(): void {
@@ -554,31 +559,29 @@ export class Live2DViewer extends LitElement {
     }
   }
 
+  private openImportFile(): void {
+    this.shadowRoot?.querySelector<HTMLInputElement>("#zipInput")?.click();
+  }
+
   private setupKeyboardShortcuts(): void {
-    this.addEventListener("keydown", (e: KeyboardEvent) => this.handleViewportKeydown(e), { signal: this.abortController.signal });
     this.addEventListener("keyup", (e: KeyboardEvent) => this.handleViewportKeyup(e), { signal: this.abortController.signal });
     window.addEventListener("keyup", (e: KeyboardEvent) => this.handleViewportKeyup(e), { signal: this.abortController.signal });
     window.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
     this.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
+    const activateCamera = (e: KeyboardEvent) => this.handleViewportKeydown(e);
     this.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (isEditingField(e)) return;
-
-      const key = e.key.toLowerCase();
-      if (key === "i") {
-        if (this.disableImportFile) return;
-        e.preventDefault();
-        (this.shadowRoot?.querySelector("#zipInput") as HTMLInputElement)?.click();
-      } else if (key === "r") {
-        e.preventDefault();
-        this.toggleRecording();
-      } else if (key === "e") {
-        e.preventDefault();
-        this.captureScreenshot();
-      } else if (key === "f") {
-        e.preventDefault();
-        this.toggleFullscreen();
-      }
+      dispatchViewerKey(e, this.enableArrowKeyPan, {
+        import: this.disableImportFile ? undefined : () => this.openImportFile(),
+        record: () => { void this.toggleRecording(); },
+        screenshot: () => { void this.captureScreenshot(); },
+        fullscreen: () => { void this.toggleFullscreen(); },
+        panUp: activateCamera,
+        panLeft: activateCamera,
+        panDown: activateCamera,
+        panRight: activateCamera,
+        zoomIn: activateCamera,
+        zoomOut: activateCamera,
+      });
     }, { signal: this.abortController.signal });
   }
 
@@ -1152,29 +1155,9 @@ export class Live2DViewer extends LitElement {
     }
   }
 
-  private isViewportControlKey(code: string): boolean {
-    return (
-      (this.enableArrowKeyPan && (code === "ArrowUp" ||
-        code === "ArrowDown" ||
-        code === "ArrowLeft" ||
-        code === "ArrowRight")) ||
-      code === "KeyW" ||
-      code === "KeyA" ||
-      code === "KeyS" ||
-      code === "KeyD" ||
-      code === "Minus" ||
-      code === "Equal" ||
-      code === "NumpadSubtract" ||
-      code === "NumpadAdd"
-    );
-  }
-
-  private handleViewportKeydown(e: KeyboardEvent): void {
-    if (this.modelLoad.pending || !this.isViewportControlKey(e.code)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (this.playbackBar && e.composedPath().includes(this.playbackBar)) return;
-    if (isEditingField(e)) return;
-    e.preventDefault();
+  private handleViewportKeydown(e: KeyboardEvent): false | void {
+    if (this.modelLoad.pending) return false;
+    if (this.playbackBar && e.composedPath().includes(this.playbackBar)) return false;
     const isFirstPress = !this.viewportPressedKeys.has(e.code);
     this.viewportPressedKeys.add(e.code);
     if (isFirstPress && this.viewportPressedKeys.size === 1) {
@@ -1231,21 +1214,9 @@ export class Live2DViewer extends LitElement {
 
   private tickPressedKeys(dt: number = 16.6): void {
     if (this.viewportPressedKeys.size === 0) return;
-    let deltaX = 0;
-    let deltaY = 0;
-    let deltaZ = 0;
-    if (this.enableArrowKeyPan) {
-      if (this.viewportPressedKeys.has("ArrowUp")) deltaY += 1;
-      if (this.viewportPressedKeys.has("ArrowDown")) deltaY -= 1;
-      if (this.viewportPressedKeys.has("ArrowLeft")) deltaX -= 1;
-      if (this.viewportPressedKeys.has("ArrowRight")) deltaX += 1;
-    }
-    if (this.viewportPressedKeys.has("KeyW")) deltaY += 1;
-    if (this.viewportPressedKeys.has("KeyS")) deltaY -= 1;
-    if (this.viewportPressedKeys.has("KeyA")) deltaX -= 1;
-    if (this.viewportPressedKeys.has("KeyD")) deltaX += 1;
-    if (this.viewportPressedKeys.has("Minus") || this.viewportPressedKeys.has("NumpadSubtract")) deltaZ += 1;
-    if (this.viewportPressedKeys.has("Equal") || this.viewportPressedKeys.has("NumpadAdd")) deltaZ -= 1;
+    const [x, y, deltaZ] = getCameraKeyDelta(this.viewportPressedKeys, this.enableArrowKeyPan);
+    let deltaX = x;
+    let deltaY = y;
 
     if (deltaX === 0 && deltaY === 0 && deltaZ === 0) return;
 
@@ -1356,11 +1327,9 @@ export class Live2DViewer extends LitElement {
             part="button import-button"
             data-testid="import-action"
             ?hidden=${this.disableImportFile}
-            @click=${() =>
-        (this.shadowRoot?.querySelector("#zipInput") as HTMLInputElement)?.click()}
+            @click=${this.openImportFile}
           >
             ${unsafeHTML(Upload)}
-            <!-- <kbd part="kbd">I</kbd> -->
           </stellar-icon-button>
         </div>
         <div class="small-screen-actions" part="small-screen-actions">
@@ -1373,7 +1342,7 @@ export class Live2DViewer extends LitElement {
           </stellar-icon-button>
           <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null} ?disabled=${loading && !this.isRecording}>
             ${unsafeHTML(Video)}
-            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} <kbd part="kbd">R</kbd>
+            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} ${renderShortcutHint("record", "kbd")}
           </stellar-button>
         </div>
       </div>
@@ -1447,17 +1416,16 @@ export class Live2DViewer extends LitElement {
               part="button import-button"
               data-testid="import-action"
               ?hidden=${this.disableImportFile}
-              @click=${() =>
-        (this.shadowRoot?.querySelector("#zipInput") as HTMLInputElement)?.click()}
+              @click=${this.openImportFile}
             >
               ${msg('Import')}
-              <kbd part="kbd">I</kbd>
+              ${renderShortcutHint("import", "kbd")}
             </stellar-button>
             <stellar-button part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?disabled=${loading || this.currentModel === null}>
-              ${msg('Screenshot')}<kbd part="kbd">E</kbd>
+              ${msg('Screenshot')}${renderShortcutHint("screenshot", "kbd")}
             </stellar-button>
             <stellar-button part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?disabled=${!this.isRecording && (loading || this.currentModel === null)}>
-              ${this.isRecording ? msg('Stop recording') : msg('Start recording')}<kbd part="kbd">R</kbd>
+              ${this.isRecording ? msg('Stop recording') : msg('Start recording')}${renderShortcutHint("record", "kbd")}
             </stellar-button>
           </div>
           <div class="stack" part="stack">
@@ -1535,8 +1503,8 @@ export class Live2DViewer extends LitElement {
   <span class="section-label section-label--spread" part="section-label">
     ${msg('Camera')}
     <div class="spacer"></div>
-    <span class="keyboard-only">${msg("Pan", { desc: 'Label for keybinds; keep under 8 characters' })}<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
-    <span class="keyboard-only">${msg("Zoom", { desc: 'Label for keybinds; keep under 8 characters' })}<kbd>-</kbd> / <kbd>=</kbd></span>
+    <span class="keyboard-only">${msg("Pan", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("panUp")} ${renderShortcutHint("panLeft")} ${renderShortcutHint("panDown")} ${renderShortcutHint("panRight")}</span>
+    <span class="keyboard-only">${msg("Zoom", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("zoomOut")} / ${renderShortcutHint("zoomIn")}</span>
   </span>
   <div class="cluster" part="cluster camera-cluster">
     <stellar-field
@@ -1678,7 +1646,7 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
 
       <stellar-button variant="base" data-testid="fullscreen-action" class="elevation-1 fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
         ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)}
-        <kbd>F</kbd>
+        ${renderShortcutHint("fullscreen")}
       </stellar-button>
     `;
   }
