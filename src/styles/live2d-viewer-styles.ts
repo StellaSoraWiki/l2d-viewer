@@ -211,12 +211,16 @@ export const live2DViewerStyles = css`
   }
 
   .model-load-overlay {
+    --model-load-delay: 200ms;
+    --model-load-layer-duration: 2s;
+    --model-load-spinner-delay: calc(var(--model-load-delay) + var(--model-load-layer-duration));
     position: absolute;
     inset: 0;
     z-index: 1;
     overflow: hidden;
     pointer-events: none;
     background: color-mix(in oklab, var(--bg-color) 20%, transparent);
+    animation: model-load-fade var(--model-load-layer-duration) ease var(--model-load-delay) both;
   }
 
   .model-load-center {
@@ -224,6 +228,19 @@ export const live2DViewerStyles = css`
     inset: 0;
     display: grid;
     place-items: center;
+    animation: model-load-fade 500ms ease var(--model-load-spinner-delay) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .model-load-overlay,
+    .model-load-center {
+      animation-duration: 0s;
+    }
+  }
+
+  @keyframes model-load-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .model-load-ring {
@@ -273,7 +290,7 @@ export const live2DViewerStyles = css`
     }
 
     .model-load-ring {
-      animation: model-load-spin 0.9s linear 5;
+      animation: model-load-spin 0.9s linear var(--model-load-spinner-delay) 5;
     }
   }
 

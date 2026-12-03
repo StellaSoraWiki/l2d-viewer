@@ -1,9 +1,10 @@
 import { LitElement, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
-import { Live2DModel, Live2DPlugin, MotionPriority } from "untitled-pixi-live2d-engine/cubism";
+import { Live2DModel, Live2DPlugin } from "untitled-pixi-live2d-engine/cubism";
 import { Maximize, Minimize, MoveHorizontal, MoveVertical, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
 
 import { configureLocalization, localized, msg } from '@lit/localize';
@@ -20,6 +21,10 @@ import "./components/button-group/button-group.js";
 import type { ButtonGroupChangeDetail } from "./components/button-group/button-group.js";
 import "./components/field/field.js";
 import "./components/playback-bar/playback-bar.js";
+import type { PlaybackLoopChangeEvent, PlaybackSeekEvent, StellarPlaybackBar } from "./components/playback-bar/playback-bar.js";
+import { loadCubismMotion } from "./playback/cubism-playback.js";
+import { PlaybackController } from "./playback/playback-controller.js";
+import type { PlaybackSnapshot } from "./playback/playback-controller.js";
 import "./components/tabs/tabs.js";
 import "./components/tile-grid/tile-grid.js";
 import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
@@ -137,6 +142,10 @@ export class Live2DViewer extends LitElement {
   @property({ type: Number }) panY: number = 0;
 
   private app: Application | null = null;
+  @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
+  @state() private playbackLoop = true;
+  private playbackController?: PlaybackController;
+  private playbackSelection?: { group: string; value: string };
   private readonly backgroundPreference = new BackgroundPreference();
   private currentModel: InstanceType<typeof Live2DModel> | null = null;
   private currentModelJson: Record<string, unknown> & { FileReferences?: { Motions?: Record<string, { File?: string }[]>; Expressions?: { Name?: string; File?: string }[] } } | null = null;
@@ -241,6 +250,7 @@ export class Live2DViewer extends LitElement {
     this.modelLoad.cancel();
     this.requestUpdate();
     this.pixiInit = null;
+    this.resetPlayback();
     if (this.rootResizeObserver) {
       this.rootResizeObserver.disconnect();
       this.rootResizeObserver = null;
@@ -277,6 +287,9 @@ export class Live2DViewer extends LitElement {
         return;
       }
       this.app = app;
+      app.ticker.add((ticker) => {
+        this.playbackController?.advance(ticker.deltaMS, this.playbackLoop);
+      });
       applyBackground(app.renderer, this.backgroundPreference.color);
       container.appendChild(app.canvas);
       this.resizeRenderer();
@@ -578,7 +591,11 @@ export class Live2DViewer extends LitElement {
         height: Math.max(100, Math.round(this.customHeight || 1080)),
       };
     const { width, height } = this.getVisibleViewportSize();
-    return { width: Math.max(1, width), height: Math.max(1, Math.round(height)) };
+    const dpr = window.devicePixelRatio || 1;
+    return {
+      width: Math.max(1, Math.round(width * dpr)),
+      height: Math.max(1, Math.round(height * dpr)),
+    };
   }
 
   private getFrameBounds(viewport = this.getVisibleViewportSize()): FrameBounds {
@@ -825,8 +842,16 @@ export class Live2DViewer extends LitElement {
       if (signal.aborted) return;
 
       const previousModel = this.currentModel;
+      const restoredMotion = restoring ? this.selectedMotion : "";
       this.fitModel(candidate, this.getFrameBounds());
       app.stage.addChild(candidate);
+      const loadedModel = candidate;
+      this.resetPlayback();
+      this.selectedMotion = "";
+      this.playbackController = new PlaybackController(
+        (group, index) => loadCubismMotion(loadedModel, group, index),
+        (snapshot) => this.updatePlaybackBar(snapshot),
+      );
       this.currentModel = candidate;
       this.updateFramingOverlay();
       candidate = null;
@@ -838,12 +863,14 @@ export class Live2DViewer extends LitElement {
       this.selectedGroup = group;
       this.motions = motions;
       if (!restoring) {
-        this.selectedMotion = motions[0]?.value || "";
         this.selectedExpression = expressions[0]?.value || "";
       }
       this.expressions = expressions;
       if (previousModel) destroyModel(previousModel);
-      this.playMotion();
+      const motionToPlay = restoring && motions.some(motion => motion.value === restoredMotion)
+        ? restoredMotion
+        : motions[0]?.value;
+      if (motionToPlay !== undefined) void this.playMotion(group, motionToPlay);
       if (restoring) this.playExpression();
       this.statusMsg = `Loaded model successfully!`;
     } catch (err: any) {
@@ -867,19 +894,39 @@ export class Live2DViewer extends LitElement {
 
   private updateMotionList(): void {
     this.motions = this.getMotionList(this.currentModelJson, this.selectedGroup);
-    this.selectedMotion = this.motions[0]?.value || "";
+    this.selectedMotion = this.playbackSelection?.group === this.selectedGroup
+      ? this.playbackSelection.value
+      : "";
   }
 
-  private playMotion(): void {
-    if (!this.currentModel || !this.selectedGroup || !this.selectedMotion)
-      return;
-    const index = Number.parseInt(this.selectedMotion, 10);
-    if (!Number.isNaN(index))
-      this.currentModel.motion(
-        this.selectedGroup,
-        index,
-        MotionPriority.FORCE
-      );
+  private resetPlayback(): void {
+    this.playbackController?.dispose();
+    this.playbackController = undefined;
+    this.playbackSelection = undefined;
+    this.updatePlaybackBar({ currentTime: 0, duration: 0, playing: false });
+  }
+
+  private updatePlaybackBar({ currentTime, duration, playing }: PlaybackSnapshot): void {
+    const bar = this.playbackBar;
+    if (!bar) return;
+
+    bar.currentTime = currentTime;
+    bar.duration = duration;
+    bar.playing = playing;
+  }
+
+  private async playMotion(group: string, value: string): Promise<void> {
+    const controller = this.playbackController;
+    if (!controller) return;
+
+    try {
+      if (!await controller.selectMotion(group, Number(value))) return;
+      if (this.playbackController !== controller) return;
+      this.playbackSelection = { group, value };
+      if (this.selectedGroup === group) this.selectedMotion = value;
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   private playExpression(): void {
@@ -1064,6 +1111,7 @@ export class Live2DViewer extends LitElement {
   private handleViewportKeydown(e: KeyboardEvent): void {
     if (this.modelLoad.pending || !this.isViewportControlKey(e.code)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.playbackBar && e.composedPath().includes(this.playbackBar)) return;
     const tag = this.shadowRoot!.activeElement?.tagName;
     const isTyping =
       tag === "INPUT" ||
@@ -1218,19 +1266,20 @@ export class Live2DViewer extends LitElement {
   }
 
   override render() {
-    const loading = this.modelLoad.pending;
+    const loadSignal = this.modelLoad.signal;
+    const loading = loadSignal !== null;
     return html`
       <section id="viewport" part="viewport" data-testid="viewport" ?inert=${loading} autofocus tabindex="0">
         <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
       </section>
 
-      ${loading ? html`
+      ${loadSignal ? keyed(loadSignal, html`
         <div class="model-load-overlay">
           <div class="model-load-center">
             <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
           </div>
         </div>
-      ` : ""}
+      `) : ""}
 
       ${this.isDragging
         ? html`
@@ -1271,6 +1320,15 @@ export class Live2DViewer extends LitElement {
 
       <aside class="elevation-3" part="controls" data-testid="controls">
         <section class="panel" part="panel" ?inert=${loading}>
+          <stellar-playback-bar
+            .loop=${this.playbackLoop}
+            @play=${() => this.playbackController?.play()}
+            @pause=${() => this.playbackController?.pause()}
+            @seek=${(event: PlaybackSeekEvent) => this.playbackController?.seek(event.detail.currentTime)}
+            @scrub-start=${() => this.playbackController?.beginScrub()}
+            @scrub-end=${() => this.playbackController?.endScrub()}
+            @loop-change=${(event: PlaybackLoopChangeEvent) => { this.playbackLoop = event.detail.loop; }}
+          ></stellar-playback-bar>
           <div class="stack" part="stack" data-testid="motion-group-collection">
             <span class="section-label" part="section-label">${msg('Motion Group', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' })}</span>
             ${this.renderTileGrid(
@@ -1286,7 +1344,8 @@ export class Live2DViewer extends LitElement {
           }
           this.selectedGroup = g;
           this.updateMotionList();
-          this.playMotion();
+          const motion = this.motions[0];
+          if (motion) void this.playMotion(g, motion.value);
         }
       )}
           </div>
@@ -1296,8 +1355,7 @@ export class Live2DViewer extends LitElement {
         this.motions,
         this.selectedMotion,
         (mVal: string) => {
-          this.selectedMotion = mVal;
-          this.playMotion();
+          void this.playMotion(this.selectedGroup, mVal);
         },
         (m) => m.label,
         (m) => m.value
