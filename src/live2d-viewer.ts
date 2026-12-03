@@ -589,10 +589,12 @@ export class Live2DViewer extends LitElement {
         width: Math.max(100, this.customWidth || 1920),
         height: Math.max(100, this.customHeight || 1080),
       };
-    if (this.isSmallScreen()) {
-      return { width: this.clientWidth, height: this.getVisibleViewportHeight() };
-    }
-    return { width: this.clientWidth, height: this.clientHeight };
+    const { width, height } = this.app!.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    return {
+      width: Math.max(1, Math.round(width * dpr)),
+      height: Math.max(1, Math.round(height * dpr)),
+    };
   }
 
   private getFrameBounds(): FrameBounds {
