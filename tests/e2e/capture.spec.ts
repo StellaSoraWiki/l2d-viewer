@@ -112,3 +112,34 @@ test.describe('high-density exports', () => {
     expect((await stat((await download.path())!)).size).toBeGreaterThan(0);
   });
 });
+
+test.describe('small-screen viewport exports', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 390, height: 720 } });
+
+  test('Viewport snapshots exclude the controls sheet', async ({ page }) => {
+    const viewer = page.getByTestId('viewer');
+    const canvas = viewer.locator('canvas');
+    await viewer.evaluate(async (el: Live2DViewer) => {
+      el.exportResolution = 'viewport';
+      el.resolution = '1';
+      await el.updateComplete;
+    });
+    const originalPixels = await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]);
+    const dimensions = await viewer.evaluate((el: Live2DViewer) => {
+      const canvas = el.shadowRoot!.querySelector('canvas')!;
+      const sheet = el.shadowRoot!.querySelector('aside')!;
+      const rect = canvas.getBoundingClientRect();
+      return {
+        expected: [Math.round(rect.width * 2), Math.round((sheet.getBoundingClientRect().top - rect.top) * 2)],
+        fullCanvasHeight: Math.round(rect.height * 2),
+      };
+    });
+    expect(dimensions.expected[1]).toBeLessThan(dimensions.fullCanvasHeight);
+
+    const downloading = page.waitForEvent('download');
+    await viewer.evaluate((el: Live2DViewer) => el.captureScreenshot());
+    const png = await readFile((await (await downloading).path())!);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)], JSON.stringify(dimensions)).toEqual(dimensions.expected);
+    expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual(originalPixels);
+  });
+});

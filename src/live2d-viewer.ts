@@ -568,10 +568,16 @@ export class Live2DViewer extends LitElement {
         width: Math.max(100, this.customWidth || 1920),
         height: Math.max(100, this.customHeight || 1080),
       };
-    const { width, height } = this.app!.canvas.getBoundingClientRect();
+    const canvasRect = this.app!.canvas.getBoundingClientRect();
+    // The controls sheet overlays the bottom of the canvas on small screens.
+    // Keep the exported viewport aligned with the visible model area.
+    const sheet = canvasRect.width < 768 ? this.renderRoot.querySelector("aside") : null;
+    const height = sheet
+      ? Math.min(canvasRect.height, sheet.getBoundingClientRect().top - canvasRect.top)
+      : canvasRect.height;
     const dpr = window.devicePixelRatio || 1;
     return {
-      width: Math.max(1, Math.round(width * dpr)),
+      width: Math.max(1, Math.round(canvasRect.width * dpr)),
       height: Math.max(1, Math.round(height * dpr)),
     };
   }
