@@ -11,6 +11,9 @@
     export const templates = {
       'background-custom': `Custom`,
 'credits-based-on': html`Based on <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D viewer</a>`,
+'layer-finder-action': `Find layer in viewport`,
+'layer-finder-choices': `Layers at this point`,
+'layer-finder-cycle': `Cycle layers at pointer`,
 'layer-opacity': str`Opacity percent for ${0}`,
 'layer-visibility': str`Visibility for ${0}`,
 'layer-preview-toggle': `Highlight layer on hover`,

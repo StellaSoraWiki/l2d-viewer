@@ -11,6 +11,9 @@
     export const templates = {
       'background-custom': `自定义`,
 'credits-based-on': html`基于 <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D 查看器</a>`,
+'layer-finder-action': `在视口中查找图层`,
+'layer-finder-choices': `此处的图层`,
+'layer-finder-cycle': `循环选择指针下的图层`,
 'layer-opacity': str`${0}的不透明度（百分比）`,
 'layer-visibility': str`${0}的可见性`,
 'layers-heading': `图层`,

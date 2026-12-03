@@ -221,6 +221,18 @@
   <source>Highlight layer on hover</source>
   <target>Highlight layer on hover</target>
 </trans-unit>
+<trans-unit id="layer-finder-action">
+  <source>Find layer in viewport</source>
+  <target>Find layer in viewport</target>
+</trans-unit>
+<trans-unit id="layer-finder-choices">
+  <source>Layers at this point</source>
+  <target>Layers at this point</target>
+</trans-unit>
+<trans-unit id="layer-finder-cycle">
+  <source>Cycle layers at pointer</source>
+  <target>Cycle layers at pointer</target>
+</trans-unit>
 <trans-unit id="layers-heading">
   <source>Layers</source>
   <target>Layers</target>
