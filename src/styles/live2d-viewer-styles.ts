@@ -176,6 +176,10 @@ export const live2DViewerStyles = css`
   }
 
   #viewport {
+    height: 100%;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: start center;
     cursor: grab;
     touch-action: none;
     &:active {
@@ -185,6 +189,86 @@ export const live2DViewerStyles = css`
     outline: 1px dotted var(--primary-color);
     outline-offset: calc(var(--space) * -2);
     }
+  }
+
+  .model-load-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    background: color-mix(in oklab, var(--bg-color) 20%, transparent);
+  }
+
+  .model-load-center {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .model-load-ring {
+    appearance: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 4px solid color-mix(in oklab, var(--fg-color) 35%, var(--bg-color));
+    border-top-color: var(--fg-color);
+    border-right-color: var(--fg-color);
+    background: transparent;
+  }
+
+  .model-load-ring::-webkit-progress-bar {
+    display: none;
+  }
+
+  .model-load-ring::-webkit-progress-value {
+    display: none;
+  }
+
+  .model-load-ring::-moz-progress-bar {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    .model-load-ring {
+      forced-color-adjust: none;
+      border-color: GrayText;
+      border-top-color: Highlight;
+      border-right-color: Highlight;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .model-load-overlay::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        110deg,
+        transparent 20%,
+        color-mix(in oklab, var(--fg-color) 16%, transparent) 50%,
+        transparent 80%
+      );
+      animation: model-load-shimmer 1.8s ease-in-out 2 both;
+    }
+
+    .model-load-ring {
+      animation: model-load-spin 0.9s linear 5;
+    }
+  }
+
+  @keyframes model-load-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+
+  @keyframes model-load-spin {
+    to { transform: rotate(1turn); }
+  }
+
+  aside [inert] {
+    opacity: 0.55;
   }
 
   aside,
@@ -311,6 +395,10 @@ export const live2DViewerStyles = css`
   }
 
   @container (width < 768px) {
+    .model-load-center {
+      bottom: var(--small-screen-sheet-height);
+    }
+
     aside {
     inset: 0;
     top: auto;

@@ -9,6 +9,8 @@ import { Maximize, Minimize, MoveHorizontal, MoveVertical, Scaling, ScanSquare, 
 import { configureLocalization, localized, msg } from '@lit/localize';
 import { sourceLocale, targetLocales } from './generated/locale-codes.js';
 
+import { destroyModel, loadArchiveModel } from "./loading/archive-model.js";
+import { ModelLoadRequest } from "./loading/model-load-request.js";
 import { live2DViewerStyles } from "./styles/live2d-viewer-styles.js";
 import { modernNormalizeStyles } from "./styles/modern-normalize-styles.js";
 
@@ -99,6 +101,8 @@ window.addEventListener("languagechange", () => {
   syncLocale();
 })
 
+type ModelVariant = { name: string; files: File[] };
+
 @customElement("live2d-viewer")
 @localized()
 export class Live2DViewer extends LitElement {
@@ -135,7 +139,8 @@ export class Live2DViewer extends LitElement {
   private app: Application | null = null;
   private currentModel: InstanceType<typeof Live2DModel> | null = null;
   private currentModelJson: Record<string, unknown> & { FileReferences?: { Motions?: Record<string, { File?: string }[]>; Expressions?: { Name?: string; File?: string }[] } } | null = null;
-  private modelVariants: { name: string; files: File[] }[] = [];
+  private modelVariants: ModelVariant[] = [];
+  private handledModelPath = "";
   private lastModelSource: string | File[] | null = null;
   private overlayGraphics: Graphics | null = null;
   private mediaRecorder: MediaRecorder | null = null;
@@ -143,8 +148,9 @@ export class Live2DViewer extends LitElement {
   private recordedChunks: Blob[] = [];
   private isPanning: boolean = false;
   private abortController: AbortController = new AbortController();
-  private loadGeneration = 0;
-  private loadAbortController: AbortController | null = null;
+  private readonly modelLoad = new ModelLoadRequest();
+  private pendingModelLoad: ((signal: AbortSignal) => Promise<void>) | null = null;
+  private pixiInit: Promise<void> | null = null;
 
   private touchPointers: Map<number, TouchPoint> = new Map();
   private ignoredPointerIds: Set<number> = new Set();
@@ -163,32 +169,30 @@ export class Live2DViewer extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const wasAborted = this.abortController.signal.aborted;
-    if (wasAborted) {
-      this.abortController = new AbortController();
-      this.setupDragAndDrop();
-      this.setupPanListeners();
-      this.setupZoomListeners();
-      this.setupKeyboardShortcuts();
-    }
-    // WebGL context needs to be recreated
-    // Events can stay
-    // PIXI needs to be recreated because it is torn down on disconnect
-    this.updateComplete.then(() => {
-      if (!this.app) this.initPixi();
-      // only load if there's no load pending
-      if (this.lastModelSource && !this.currentModel && this.app && !this.loadAbortController) {
-        void this.loadModelSource(this.lastModelSource);
-      } else if (this.currentModel && this.app) {
-        try { this.app.stage.addChild(this.currentModel); } catch { }
-        this.fitModel();
+    if (!this.abortController.signal.aborted) return;
+    this.abortController = new AbortController();
+    const { signal } = this.abortController;
+    this.setupDragAndDrop();
+    this.setupPanListeners();
+    this.setupZoomListeners();
+    this.setupKeyboardShortcuts();
+    this.setupFullscreenListeners();
+    void this.updateComplete.then(async () => {
+      if (signal.aborted || this.modelLoad.pending) return;
+      const pending = this.pendingModelLoad;
+      if (pending) {
+        await this.runModelLoad(pending, true);
+      } else if (this.lastModelSource) {
+        await this.requestModel(this.lastModelSource, this.modelVariants);
+      } else {
+        await this.initPixi();
       }
     });
   }
 
   override firstUpdated(): void {
     syncLocale();
-    this.initPixi();
+    void this.initPixi();
     this.setupDragAndDrop();
     this.setupPanListeners();
     this.setupZoomListeners();
@@ -197,13 +201,11 @@ export class Live2DViewer extends LitElement {
   }
 
   override updated(changedProperties: Map<string, unknown>): void {
-    if (changedProperties.has("archivePath")) {
-      this.processArchivePath();
-    }
-    if (changedProperties.has("modelPath")) {
-      const old = changedProperties.get("modelPath") as string | undefined;
-      if (old !== this.modelPath) {
-        this.loadModelSource(this.modelPath);
+    for (const property of changedProperties.keys()) {
+      if (property === "archivePath") void this.processArchivePath();
+      if (property === "modelPath" && this.modelPath !== this.handledModelPath) {
+        this.handledModelPath = this.modelPath;
+        if (this.modelPath) void this.loadModelSource(this.modelPath);
       }
     }
   }
@@ -213,10 +215,6 @@ export class Live2DViewer extends LitElement {
     this.viewportPressedKeys.clear();
     this.stopKeyLoop();
     this.abortController.abort();
-    if (this.loadAbortController) {
-      this.loadAbortController.abort();
-      this.loadAbortController = null;
-    }
     if (this.mediaRecorder) {
       try {
         if (this.mediaRecorder.state !== "inactive") this.mediaRecorder.stop();
@@ -232,26 +230,16 @@ export class Live2DViewer extends LitElement {
     this.destroyPixi();
   }
 
-  private ensureApp(): boolean {
-    if (this.app) return true;
-    this.initPixi();
-    return !!this.app;
-  }
-
   private destroyPixi(): void {
-    if (this.loadAbortController) {
-      this.loadAbortController.abort();
-      this.loadAbortController = null;
-    }
+    this.modelLoad.cancel();
+    this.requestUpdate();
+    this.pixiInit = null;
     if (this.rootResizeObserver) {
       this.rootResizeObserver.disconnect();
       this.rootResizeObserver = null;
     }
     if (this.currentModel) {
-      // This fails because modelCount === 0?
-      // Not sure if it leaks, debug later
-      this.app?.stage.removeChild(this.currentModel);
-      this.currentModel.destroy({ children: true });
+      destroyModel(this.currentModel);
       this.currentModel = null;
     }
     if (this.overlayGraphics) {
@@ -268,28 +256,34 @@ export class Live2DViewer extends LitElement {
     this.isPanning = false;
   }
 
-  private async initPixi(): Promise<void> {
-    if (this.app) return;
+  private initPixi(): Promise<void> {
+    if (this.pixiInit) return this.pixiInit;
     const container = this.shadowRoot?.querySelector("#viewport");
-    if (!container) return;
+    if (!container) return Promise.resolve();
 
-    this.app = new Application();
-    await this.app.init({
+    const app = new Application();
+    const init = app.init({
       resizeTo: this,
       resolution: this.getResolutionValue(),
       autoDensity: true,
       antialias: true,
       backgroundAlpha: 0,
       preserveDrawingBuffer: true,
-    })
-
-    container.appendChild(this.app.canvas);
-
-    this.rootResizeObserver = new ResizeObserver(() => {
-      this.resizeRenderer();
+    }).then(() => {
+      if (this.pixiInit !== init) {
+        app.destroy(true);
+        return;
+      }
+      this.app = app;
+      container.appendChild(app.canvas);
+      this.rootResizeObserver = new ResizeObserver(() => this.resizeRenderer());
+      this.rootResizeObserver.observe(this);
+    }).catch(error => {
+      if (this.pixiInit === init) this.pixiInit = null;
+      console.error(error);
     });
-
-    this.rootResizeObserver.observe(this);
+    this.pixiInit = init;
+    return init;
   }
 
   private setupPanListeners(): void {
@@ -302,6 +296,7 @@ export class Live2DViewer extends LitElement {
       initialPanY = 0;
 
     container.addEventListener("pointerdown", (e: Event) => {
+      if (this.modelLoad.pending) return;
       const pe = e as PointerEvent;
       if (pe.button !== 0 && pe.pointerType === "mouse") return;
       if (this.ignoredPointerIds.has(pe.pointerId)) return;
@@ -337,6 +332,7 @@ export class Live2DViewer extends LitElement {
     }, { signal: this.abortController.signal });
 
     container.addEventListener("pointermove", (e: Event) => {
+      if (this.modelLoad.pending) return;
       const pe = e as PointerEvent;
       if (this.ignoredPointerIds.has(pe.pointerId)) return;
       if (!this.touchPointers.has(pe.pointerId)) return;
@@ -422,6 +418,7 @@ export class Live2DViewer extends LitElement {
     container.addEventListener(
       "wheel",
       (e: Event) => {
+        if (this.modelLoad.pending) return;
         const we = e as WheelEvent;
         we.preventDefault();
         const rect = this.getBoundingClientRect();
@@ -653,11 +650,11 @@ export class Live2DViewer extends LitElement {
     });
   }
 
-  private fitModel(): void {
-    if (!this.currentModel) return;
-    this.currentModel.scale.set(1);
-    const bounds = this.currentModel.getLocalBounds();
-    this.currentModel.pivot.set(
+  private fitModel(model = this.currentModel): void {
+    if (!model) return;
+    model.scale.set(1);
+    const bounds = model.getLocalBounds();
+    model.pivot.set(
       bounds.x + bounds.width / 2,
       bounds.y + bounds.height / 2
     );
@@ -665,14 +662,14 @@ export class Live2DViewer extends LitElement {
     const frame = this.getFrameBounds();
     const scaleRatio = getModelScale(frame, bounds, this.scale);
 
-    this.currentModel.scale.set(scaleRatio);
+    model.scale.set(scaleRatio);
     const position = getModelPosition(
       frame,
       { x: this.panX, y: this.panY },
       scaleRatio,
     );
-    this.currentModel.position.set(position.x, position.y);
-    this.updateFramingOverlay();
+    model.position.set(position.x, position.y);
+    if (model === this.currentModel) this.updateFramingOverlay();
   }
 
   private renderModelForExport(exportW: number, exportH: number): void {
@@ -699,7 +696,7 @@ export class Live2DViewer extends LitElement {
   }
 
   async captureScreenshot(): Promise<void> {
-    if (!this.app || !this.currentModel) return;
+    if (this.modelLoad.pending || !this.app || !this.currentModel) return;
     const target = this.getExportDimensions();
     const origW = this.clientWidth,
       origH = this.clientHeight,
@@ -745,7 +742,7 @@ export class Live2DViewer extends LitElement {
   }
 
   startRecording(): void {
-    if (!this.app || !this.currentModel) return;
+    if (this.modelLoad.pending || !this.app || !this.currentModel) return;
 
     const target = this.getExportDimensions();
     if (this.overlayGraphics) this.overlayGraphics!.visible = false;
@@ -792,159 +789,141 @@ export class Live2DViewer extends LitElement {
   }
 
   async loadModelSource(source: string | File[]): Promise<void> {
-    this.lastModelSource = source;
-    if (typeof source === "string" && source !== this.modelPath) {
+    if (source === "") return;
+    if (typeof source === "string") {
+      this.handledModelPath = source;
       this.modelPath = source;
     }
-    if (typeof source === "string") {
-      // Reset variants when model (re)loads
-      this.modelVariants = [];
-    }
-    const myGeneration = ++this.loadGeneration;
-    if (this.loadAbortController) this.loadAbortController.abort();
-    const controller = new AbortController();
-    this.loadAbortController = controller;
-    const signal = controller.signal;
+    await this.requestModel(source, typeof source === "string" ? [] : this.modelVariants);
+  }
 
-    // Ignore empty string loads (initial property default)
-    if (typeof source === "string" && !source) {
-      if (myGeneration === this.loadGeneration) this.loadAbortController = null;
-      return;
-    }
-
-    this.statusMsg = `Loading model...`;
-
-    if (signal.aborted || myGeneration !== this.loadGeneration) {
-      if (myGeneration === this.loadGeneration) this.loadAbortController = null;
-      return;
-    }
-
-    if (!this.ensureApp()) {
-      this.statusMsg = `Load failed: renderer not initialized`;
-      if (myGeneration === this.loadGeneration) this.loadAbortController = null;
-      return;
-    }
-
-    if (this.currentModel) {
-      try { this.app!.stage.removeChild(this.currentModel!); } catch { }
-      this.currentModel.destroy({ children: true });
-      this.currentModel = null;
-    }
-
-    let newModel: InstanceType<typeof Live2DModel> | null = null;
+  private async runModelLoad(
+    load: (signal: AbortSignal) => Promise<void>,
+    restoreOnFailure = false,
+  ): Promise<void> {
+    this.pendingModelLoad = load;
+    const signal = this.modelLoad.begin();
+    this.handleViewportBlur();
+    this.statusMsg = "";
+    this.requestUpdate();
     try {
+      await load(signal);
+      if (restoreOnFailure && !signal.aborted && !this.currentModel && this.lastModelSource) {
+        const status = this.statusMsg;
+        await this.replaceModel(this.lastModelSource, this.modelVariants, signal);
+        if (!signal.aborted && status) this.statusMsg = status;
+      }
+    } finally {
+      if (!signal.aborted) this.pendingModelLoad = null;
+      this.modelLoad.finish(signal);
+      this.requestUpdate();
+    }
+  }
+
+  private requestModel(
+    source: string | File[],
+    variants: ModelVariant[],
+    mouseTracking = this.mouseTracking,
+  ): Promise<void> {
+    return this.runModelLoad(signal => this.replaceModel(source, variants, signal, mouseTracking));
+  }
+
+  private async replaceModel(
+    source: string | File[],
+    variants: ModelVariant[],
+    signal: AbortSignal,
+    mouseTracking = this.mouseTracking,
+  ): Promise<void> {
+    let candidate: InstanceType<typeof Live2DModel> | null = null;
+    try {
+      await this.initPixi();
+      if (signal.aborted) return;
+      const app = this.app;
+      if (!app) {
+        this.statusMsg = `Load failed: renderer not initialized`;
+        return;
+      }
+
+      let json: Live2DViewer["currentModelJson"];
       if (typeof source === "string") {
         const res = await fetch(source, { signal });
-        if (signal.aborted || myGeneration !== this.loadGeneration) {
-          return;
-        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (signal.aborted || myGeneration !== this.loadGeneration) return;
-        this.currentModelJson = json;
-        this.populateMotionsAndExpressions();
-        newModel = await Live2DModel.from(source, {
-          autoHitTest: this.mouseTracking,
-          autoFocus: this.mouseTracking,
-        });
-      } else if (Array.isArray(source)) {
+        json = await res.json();
+      } else {
         const modelFile = source.find(
-          (f) =>
-            f.name.endsWith(".model3.json") ||
-            f.name.endsWith(".model.json")
+          (f) => f.name.endsWith(".model3.json") || f.name.endsWith(".model.json")
         );
         if (!modelFile) throw new Error("No model settings file found!");
-        if (signal.aborted || myGeneration !== this.loadGeneration) return;
-        this.currentModelJson = JSON.parse(await modelFile.text());
-        if (signal.aborted || myGeneration !== this.loadGeneration) return;
-        this.populateMotionsAndExpressions();
-        newModel = await Live2DModel.from(source, {
-          autoHitTest: this.mouseTracking,
-          autoFocus: this.mouseTracking,
-        });
+        json = JSON.parse(await modelFile.text());
       }
 
-      if (signal.aborted || myGeneration !== this.loadGeneration) {
-        if (newModel) {
-          try { newModel.destroy({ children: true } as any); } catch { }
-        }
-        return;
+      if (signal.aborted) return;
+      const fileRefs = json?.FileReferences || {};
+      const motionGroups = variants.length > 1 ? variants.map(v => v.name) : Object.keys(fileRefs.Motions || {});
+      const restoring = !this.currentModel && source === this.lastModelSource;
+      const group = (restoring ? this.selectedGroup : undefined)
+        ?? variants.find(variant => variant.files === source)?.name
+        ?? motionGroups[0]
+        ?? "";
+      const motions = this.getMotionList(json, group);
+      const expressions = (fileRefs.Expressions || []).map((e, idx) => ({
+        name:
+          e.Name ||
+          (e.File
+            ? e.File.split("/").pop()!.replace(".exp3.json", "")
+            : `Expr ${idx}`),
+        value: String(idx),
+      }));
+
+      const options = { autoHitTest: mouseTracking, autoFocus: mouseTracking };
+      candidate = typeof source === "string"
+        ? await Live2DModel.from(source, options)
+        : await loadArchiveModel(source, options, signal);
+      if (signal.aborted) return;
+
+      const previousModel = this.currentModel;
+      this.fitModel(candidate);
+      app.stage.addChild(candidate);
+      this.updateFramingOverlay();
+      this.currentModel = candidate;
+      candidate = null;
+      this.currentModelJson = json;
+      this.modelVariants = variants;
+      this.lastModelSource = source;
+      this.mouseTracking = mouseTracking;
+      this.motionGroups = motionGroups;
+      this.selectedGroup = group;
+      this.motions = motions;
+      if (!restoring) {
+        this.selectedMotion = motions[0]?.value || "";
+        this.selectedExpression = expressions[0]?.value || "";
       }
-      if (!this.app) {
-        if (newModel) {
-          try { newModel.destroy({ children: true } as any); } catch { }
-        }
-        throw new Error("PIXI app not initialized");
-      }
-      if (!this.app.stage) {
-        if (newModel) {
-          try { newModel.destroy({ children: true } as any); } catch { }
-        }
-        return;
-      }
-      this.currentModel = newModel;
-      this.app.stage.addChild(this.currentModel!);
-      this.fitModel();
+      this.expressions = expressions;
+      if (previousModel) destroyModel(previousModel);
       this.playMotion();
+      if (restoring) this.playExpression();
       this.statusMsg = `Loaded model successfully!`;
     } catch (err: any) {
-      if (signal.aborted || myGeneration !== this.loadGeneration) {
-        if (newModel) {
-          try { newModel.destroy({ children: true } as any); } catch { }
-        }
-        return;
-      }
-      if (err?.name === "AbortError") return;
+      if (signal.aborted || err?.name === "AbortError") return;
       console.error(err);
       this.statusMsg = `Load failed: ${err.message || err}`;
     } finally {
-      if (myGeneration === this.loadGeneration) {
-        this.loadAbortController = null;
-      } else if (newModel && this.currentModel !== newModel) {
-        // Stale generation that created a model but was superseded: already destroyed above
-      }
+      if (candidate) destroyModel(candidate);
     }
   }
 
-  private populateMotionsAndExpressions(): void {
-    const fileRefs = this.currentModelJson?.FileReferences || {};
-
-    this.motionGroups = Object.keys(fileRefs.Motions || {});
-    this.selectedGroup = this.motionGroups[0] || "";
-    this.updateMotionList();
-
-    this.expressions = (fileRefs.Expressions || []).map((e: any, idx: number) => ({
-      name:
-        e.Name ||
-        (e.File
-          ? e.File.split("/").pop()!.replace(".exp3.json", "")
-          : `Expr ${idx}`),
-      value: String(idx),
-    }));
-    this.selectedExpression = this.expressions[0]?.value || "";
-
-    //  keep all variant groups selectable
-    if (this.modelVariants.length > 1) {
-      const names = this.modelVariants.map((v) => v.name);
-      if (!names.includes(this.selectedGroup)) {
-        this.selectedGroup = names[0] || this.selectedGroup;
-      }
-      this.motionGroups = names;
-      this.updateMotionList();
-    }
-  }
-
-  private updateMotionList(): void {
-    const groupItems =
-      (this.currentModelJson?.FileReferences?.Motions || {})[
-      this.selectedGroup
-      ] || [];
-    this.motions = groupItems.map((m: any, idx: number) => ({
+  private getMotionList(json: Live2DViewer["currentModelJson"], group: string): MotionItem[] {
+    const groupItems = json?.FileReferences?.Motions?.[group] || [];
+    return groupItems.map((m, idx) => ({
       label: m.File
         ? m.File.split("/").pop()!.replace(".motion3.json", "")
         : `Motion ${idx}`,
       value: String(idx),
     }));
+  }
+
+  private updateMotionList(): void {
+    this.motions = this.getMotionList(this.currentModelJson, this.selectedGroup);
     this.selectedMotion = this.motions[0]?.value || "";
   }
 
@@ -994,9 +973,13 @@ export class Live2DViewer extends LitElement {
 
   async processArchiveFile(file: File): Promise<void> {
     if (!file.name.toLowerCase().endsWith(".zip")) return;
-    this.statusMsg = `Extracting ZIP: ${file.name}...`;
+    await this.runModelLoad(signal => this.loadArchiveFile(file, signal));
+  }
+
+  private async loadArchiveFile(file: File, signal: AbortSignal): Promise<void> {
     try {
-      const archiveBuffer = await file.arrayBuffer()
+      const archiveBuffer = await file.arrayBuffer();
+      if (signal.aborted) return;
       const data = new Uint8Array(archiveBuffer);
       const zip = unzipSync(data);
 
@@ -1027,14 +1010,13 @@ export class Live2DViewer extends LitElement {
         const modelKey = modelKeys[0];
         const lastSlashIndex = modelKey.lastIndexOf("/");
         const baseDir = lastSlashIndex >= 0 ? modelKey.substring(0, lastSlashIndex + 1) : "";
-        this.modelVariants = [];
-        await this.loadModelSource(makeNormalizedFiles(baseDir));
+        await this.replaceModel(makeNormalizedFiles(baseDir), [], signal);
         return;
       }
 
       // For >1 variants, parse each each model3.json as a submodel
       const seenDirs = new Set<string>();
-      const variants: { name: string; files: File[] }[] = [];
+      const variants: ModelVariant[] = [];
       for (const modelKey of modelKeys) {
         const lastSlashIndex = modelKey.lastIndexOf("/");
         const baseDir = lastSlashIndex >= 0 ? modelKey.substring(0, lastSlashIndex + 1) : "";
@@ -1047,6 +1029,7 @@ export class Live2DViewer extends LitElement {
         if (modelFile) {
           try {
             const json = JSON.parse(await modelFile.text());
+            if (signal.aborted) return;
             const motions = json?.FileReferences?.Motions;
             if (motions && typeof motions === "object") {
               const keys = Object.keys(motions);
@@ -1069,31 +1052,37 @@ export class Live2DViewer extends LitElement {
         return a.name.localeCompare(b.name);
       });
 
-      this.modelVariants = variants;
-      await this.loadModelSource(variants[0]?.files ?? []);
+      if (!signal.aborted) await this.replaceModel(variants[0]?.files ?? [], variants, signal);
     } catch (err: any) {
+      if (signal.aborted) return;
       this.statusMsg = `ZIP load failed: ${err.message || err}`;
     }
   }
 
   async processArchivePath(): Promise<void> {
     if (!this.archivePath) return;
+    const path = this.archivePath;
+    await this.runModelLoad(signal => this.loadArchivePath(path, signal));
+  }
+
+  private async loadArchivePath(path: string, signal: AbortSignal): Promise<void> {
     try {
-      this.statusMsg = `Fetching archive: ${this.archivePath}...`;
-      const response = await fetch(this.archivePath);
+      const response = await fetch(path, { signal });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} ${response.statusText}`);
       }
       const blob = await response.blob();
+      if (signal.aborted) return;
       let filename = "archive.zip";
       try {
-        const url = new URL(this.archivePath, window.location.href);
+        const url = new URL(path, window.location.href);
         const last = url.pathname.split("/").pop();
         if (last?.toLowerCase().endsWith(".zip")) filename = last;
       } catch { }
       const file = new File([blob], filename);
-      await this.processArchiveFile(file);
+      await this.loadArchiveFile(file, signal);
     } catch (err: unknown) {
+      if (signal.aborted) return;
       const msg = err instanceof Error ? err.message : String(err);
       console.error(err);
       this.statusMsg = `Archive load failed: ${msg}`;
@@ -1118,7 +1107,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private handleViewportKeydown(e: KeyboardEvent): void {
-    if (!this.isViewportControlKey(e.code)) return;
+    if (this.modelLoad.pending || !this.isViewportControlKey(e.code)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = this.shadowRoot!.activeElement?.tagName;
     const isTyping =
@@ -1274,8 +1263,17 @@ export class Live2DViewer extends LitElement {
   }
 
   override render() {
+    const loading = this.modelLoad.pending;
     return html`
-      <section id="viewport" part="viewport" data-testid="viewport" autofocus tabindex="0"></section>
+      <section id="viewport" part="viewport" data-testid="viewport" ?inert=${loading} autofocus tabindex="0"></section>
+
+      ${loading ? html`
+        <div class="model-load-overlay">
+          <div class="model-load-center">
+            <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
+          </div>
+        </div>
+      ` : ""}
 
       ${this.isDragging
         ? html`
@@ -1304,10 +1302,10 @@ export class Live2DViewer extends LitElement {
             ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)
       }
           </stellar-icon-button>
-          <stellar-icon-button variant="base" label="${msg('Screenshot')}" class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null}>
+          <stellar-icon-button variant="base" label="${msg('Screenshot')}" class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null} ?disabled=${loading}>
             ${unsafeHTML(ScanSquare)}
           </stellar-icon-button>
-          <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null}>
+          <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null} ?disabled=${loading && !this.isRecording}>
             ${unsafeHTML(Video)}
             ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} <kbd part="kbd">R</kbd>
           </stellar-button>
@@ -1315,7 +1313,7 @@ export class Live2DViewer extends LitElement {
       </div>
 
       <aside class="elevation-3" part="controls" data-testid="controls">
-        <section class="panel" part="panel">
+        <section class="panel" part="panel" ?inert=${loading}>
           <div class="stack" part="stack" data-testid="motion-group-collection">
             <span class="section-label" part="section-label">${msg('Motion Group', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' })}</span>
             ${this.renderTileGrid(
@@ -1325,7 +1323,6 @@ export class Live2DViewer extends LitElement {
           if (this.modelVariants.length > 1) {
             const variant = this.modelVariants.find((v) => v.name === g);
             if (variant) {
-              this.selectedGroup = g;
               void this.loadModelSource(variant.files);
               return;
             }
@@ -1378,14 +1375,14 @@ export class Live2DViewer extends LitElement {
               ${msg('Import')}
               <kbd part="kbd">I</kbd>
             </stellar-button>
-            <stellar-button part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?disabled=${this.currentModel === null}>
+            <stellar-button part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?disabled=${loading || this.currentModel === null}>
               ${msg('Screenshot')}<kbd part="kbd">E</kbd>
             </stellar-button>
-            <stellar-button part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?disabled=${this.currentModel === null}>
+            <stellar-button part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?disabled=${!this.isRecording && (loading || this.currentModel === null)}>
               ${this.isRecording ? msg('Stop recording') : msg('Start recording')}<kbd part="kbd">R</kbd>
             </stellar-button>
           </div>
-          <div class="stack" part="stack">
+          <div class="stack" part="stack" ?inert=${loading}>
             <span class="section-label" part="section-label" id="exportResolutionLabel">${msg('Export resolution')}</span>
             <stellar-button-group
               part="button-group"
@@ -1405,7 +1402,7 @@ export class Live2DViewer extends LitElement {
               <stellar-button value="custom">${msg('Custom', { desc: 'Export resolution dropdown option' })}</stellar-button>
             </stellar-button-group>
           </div>
-          <div class="grid-2 grid-standard" ?hidden=${this.exportResolution !== 'custom'}>
+          <div class="grid-2 grid-standard" ?inert=${loading} ?hidden=${this.exportResolution !== 'custom'}>
             <stellar-field
               type="number"
               min="100"
@@ -1436,7 +1433,7 @@ export class Live2DViewer extends LitElement {
             </stellar-field>
           </div>
 
-<div class="stack" part="stack camera-stack">
+<div class="stack" part="stack camera-stack" ?inert=${loading}>
   <span class="section-label section-label--spread" part="section-label">
     ${msg('Camera')}
     <div class="spacer"></div>
@@ -1492,7 +1489,7 @@ export class Live2DViewer extends LitElement {
 
 </section>
 
-<details class="panel" part="panel advanced-panel">
+<details class="panel" part="panel advanced-panel" ?inert=${loading}>
   <summary part="advanced-summary">${msg('Advanced')}</summary>
   <div class="cluster cluster--spread" part="cluster">
     <label for="displayResolutionSelect" part="label">${msg('Resolution scale')}</label>
@@ -1537,11 +1534,14 @@ export class Live2DViewer extends LitElement {
         type="checkbox"
         .checked=${this.mouseTracking}
         @change=${(e: Event) => {
-        this.mouseTracking = (e.target as HTMLInputElement).checked;
-        if (this.lastModelSource) {
-          this.loadModelSource(this.lastModelSource);
+        const checkbox = e.target as HTMLInputElement;
+        const mouseTracking = checkbox.checked;
+        const source = this.lastModelSource || this.modelPath;
+        if (source) {
+          checkbox.checked = this.mouseTracking;
+          void this.requestModel(source, this.modelVariants, mouseTracking);
         } else {
-          this.loadModelSource(this.modelPath);
+          this.mouseTracking = mouseTracking;
         }
       }}
       />
@@ -1570,7 +1570,7 @@ export class Live2DViewer extends LitElement {
       }}
 />
 
-      <span class="elevation-3" id="status" part="status" role="status" data-testid="status">${this.statusMsg}</span>
+      <span class="elevation-3" id="status" part="status" role="status" data-testid="status">${loading ? "" : this.statusMsg}</span>
 
       <stellar-button variant="base" class="elevation-1" data-testid="fullscreen-action" class="fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
         ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)}
