@@ -1,0 +1,74 @@
+import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import type { CubismInternalModel, Live2DModel } from "untitled-pixi-live2d-engine/cubism";
+import { fixturePath, loadFixture } from "./helpers";
+
+test("edits the opacity and visibility of a paused Cubism layer", async ({ page }) => {
+  await loadFixture(page);
+
+  const viewer = page.getByTestId("viewer");
+  const stop = viewer.getByRole("button", { name: "Stop playback" });
+  await stop.click();
+  await expect(viewer.getByRole("button", { name: "Start playback" })).toBeVisible();
+
+  const initial = await viewer.evaluate(el => {
+    const model = Reflect.get(el, "currentModel") as Live2DModel<CubismInternalModel>;
+    const { parts, drawables } = model.internalModel.coreModel.getModel();
+    const index = drawables.opacities.findIndex((opacity, index) =>
+      opacity > 0 && drawables.parentPartIndices[index] >= 0,
+    );
+    if (index < 0) throw new Error("Fixture has no visible drawable with a parent part");
+    return { index, name: parts.ids[drawables.parentPartIndices[index]], opacity: drawables.opacities[index] };
+  });
+  const drawableOpacity = () => viewer.evaluate((el, index) => {
+    const model = Reflect.get(el, "currentModel") as Live2DModel<CubismInternalModel>;
+    return model.internalModel.coreModel.getDrawableOpacity(index);
+  }, initial.index);
+
+  const panel = viewer.locator("stellar-layers-panel");
+  await expect(panel.getByRole("heading", { name: "Layers" })).toBeVisible();
+  const row = panel.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: `Visibility for ${initial.name}`, exact: true }),
+  });
+  const field = row.getByRole("spinbutton", { name: `Opacity percent for ${initial.name}` });
+  const toggle = row.getByRole("button");
+  await expect(field).toHaveValue("100");
+  const fieldFrame = row.locator('[part="field"]');
+  await expect(fieldFrame).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  await field.fill("35");
+  await expect(fieldFrame).toHaveCSS("outline-style", "solid");
+  await field.press("Enter");
+  await expect.poll(drawableOpacity).toBeCloseTo(initial.opacity * 0.35);
+  await expect(field).toHaveValue("35");
+  await expect(fieldFrame).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(row).toHaveCSS("opacity", "0.5");
+  await expect.poll(drawableOpacity).toBe(0);
+
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(drawableOpacity).toBeCloseTo(initial.opacity * 0.35);
+
+  await field.fill("");
+  await field.press("Tab");
+  await expect(field).toHaveValue("35");
+
+  const files = unzipSync(await readFile(fixturePath));
+  const settingsPath = Object.keys(files).find(path => path.endsWith(".model3.json"))!;
+  const settings = JSON.parse(strFromU8(files[settingsPath]));
+  settings.FileReferences.DisplayInfo = "names.cdi3.json";
+  files[settingsPath] = strToU8(JSON.stringify(settings));
+  const namesPath = settingsPath.replace(/[^/]+$/, "names.cdi3.json");
+  files[namesPath] = strToU8(JSON.stringify({ Parts: [{ Id: initial.name, Name: "Named layer" }] }));
+  await page.getByTestId("zip-input").setInputFiles({
+    name: "named-model.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(zipSync(files)),
+  });
+  await expect(page.getByTestId("status")).toContainText(/Loaded/);
+  await expect(panel.getByRole("spinbutton", { name: "Opacity percent for Named layer" })).toHaveValue("100");
+});

@@ -2,6 +2,8 @@
     // Do not modify this file by hand!
     // Re-generate this file by running lit-localize
 
+    import { str } from "@lit/localize";
+
     
     
 
@@ -57,5 +59,8 @@
 's07ff4607b4bfa62e': `3x`,
 'see3ba305d75e09c9': `Framing guide`,
 'sdaa6b536b76a65f5': `Mouse tracking`,
+'layer-opacity': str`Opacity percent for ${0}`,
+'layer-visibility': str`Visibility for ${0}`,
+'layers-heading': `Layers`,
     };
 

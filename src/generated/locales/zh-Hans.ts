@@ -2,6 +2,8 @@
     // Do not modify this file by hand!
     // Re-generate this file by running lit-localize
 
+    import { str } from "@lit/localize";
+
     
     
 
@@ -57,5 +59,8 @@
 's08034c07b4c39937': `2x`,
 'sd745ea0ba1e14cec': `2.5x`,
 's07ff4607b4bfa62e': `3x`,
+'layer-opacity': str`${0}的不透明度（百分比）`,
+'layer-visibility': str`${0}的可见性`,
+'layers-heading': `图层`,
     };
 

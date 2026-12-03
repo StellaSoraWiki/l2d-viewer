@@ -4,7 +4,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
-import { Live2DModel, Live2DPlugin } from "untitled-pixi-live2d-engine/cubism";
+import { CubismInternalModel, Live2DModel, Live2DPlugin } from "untitled-pixi-live2d-engine/cubism";
 import { Maximize, Minimize, MoveHorizontal, MoveVertical, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
 
 import { configureLocalization, localized, msg } from '@lit/localize';
@@ -12,6 +12,9 @@ import { sourceLocale, targetLocales } from './generated/locale-codes.js';
 
 import { destroyModel, loadArchiveModel } from "./loading/archive-model.js";
 import { ModelLoadRequest } from "./loading/model-load-request.js";
+import { loadPartNames } from "./loading/part-names.js";
+import { LayersController } from "./model/layers-controller.js";
+import type { ModelLayer } from "./model/layers-controller.js";
 import { live2DViewerStyles } from "./styles/live2d-viewer-styles.js";
 import { modernNormalizeStyles } from "./styles/modern-normalize-styles.js";
 
@@ -29,7 +32,8 @@ import "./components/tabs/tabs.js";
 import "./components/tile-grid/tile-grid.js";
 import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
-import "./components/list-item/list-item.js";
+import "./components/layers-panel/layers-panel.js";
+import type { LayerChangeEvent } from "./components/layers-panel/layers-panel.js";
 
 import { applyBackground, BackgroundPreference } from "./viewport/background.js";
 import {
@@ -80,6 +84,13 @@ interface ExportDimensions {
 interface TouchPoint {
   x: number;
   y: number;
+}
+
+function isEditingField(event: KeyboardEvent): boolean {
+  return event.composedPath().some(target =>
+    target instanceof HTMLElement &&
+    (target.matches("input, textarea, select") || target.isContentEditable)
+  );
 }
 
 async function syncLocale() {
@@ -146,9 +157,11 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   private playbackController?: PlaybackController;
   private playbackSelection?: { group: string; value: string };
+  private layersController?: LayersController;
+  @state() private layers: readonly ModelLayer[] = [];
   private readonly backgroundPreference = new BackgroundPreference();
   private currentModel: InstanceType<typeof Live2DModel> | null = null;
-  private currentModelJson: Record<string, unknown> & { FileReferences?: { Motions?: Record<string, { File?: string }[]>; Expressions?: { Name?: string; File?: string }[] } } | null = null;
+  private currentModelJson: Record<string, unknown> & { FileReferences?: { Motions?: Record<string, { File?: string }[]>; Expressions?: { Name?: string; File?: string }[]; DisplayInfo?: unknown } } | null = null;
   private modelVariants: ModelVariant[] = [];
   private handledModelPath = "";
   private lastModelSource: string | File[] | null = null;
@@ -251,6 +264,8 @@ export class Live2DViewer extends LitElement {
     this.requestUpdate();
     this.pixiInit = null;
     this.resetPlayback();
+    this.layersController?.dispose();
+    this.layersController = undefined;
     if (this.rootResizeObserver) {
       this.rootResizeObserver.disconnect();
       this.rootResizeObserver = null;
@@ -520,13 +535,7 @@ export class Live2DViewer extends LitElement {
     this.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
     this.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const tag = this.shadowRoot!.activeElement?.tagName;
-      const isTyping =
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        (this.shadowRoot!.activeElement as HTMLElement | null)?.isContentEditable;
-      if (isTyping) return;
+      if (isEditingField(e)) return;
 
       const key = e.key.toLowerCase();
       if (key === "i") {
@@ -841,6 +850,12 @@ export class Live2DViewer extends LitElement {
         : await loadArchiveModel(source, options, signal);
       if (signal.aborted) return;
 
+      const internal = candidate.internalModel;
+      const partNames = internal instanceof CubismInternalModel
+        ? await loadPartNames(source, fileRefs.DisplayInfo, signal)
+        : new Map<string, string>();
+      if (signal.aborted) return;
+
       const previousModel = this.currentModel;
       const restoredMotion = restoring ? this.selectedMotion : "";
       this.fitModel(candidate, this.getFrameBounds());
@@ -852,6 +867,11 @@ export class Live2DViewer extends LitElement {
         (group, index) => loadCubismMotion(loadedModel, group, index),
         (snapshot) => this.updatePlaybackBar(snapshot),
       );
+      this.layersController?.dispose();
+      this.layersController = internal instanceof CubismInternalModel
+        ? new LayersController(internal.coreModel.getModel(), partNames, source === this.lastModelSource ? this.layers : [])
+        : undefined;
+      this.layers = this.layersController?.snapshot() ?? [];
       this.currentModel = candidate;
       this.updateFramingOverlay();
       candidate = null;
@@ -913,6 +933,15 @@ export class Live2DViewer extends LitElement {
     bar.currentTime = currentTime;
     bar.duration = duration;
     bar.playing = playing;
+  }
+
+  private changeLayer(event: LayerChangeEvent): void {
+    const model = this.currentModel;
+    if (!model || this.modelLoad.pending || !this.layersController?.apply(event.detail)) return;
+    this.layers = this.layersController.snapshot();
+    if (!this.playbackController?.resample()) {
+      model.internalModel.update(0, model.elapsedTime);
+    }
   }
 
   private async playMotion(group: string, value: string): Promise<void> {
@@ -1112,13 +1141,7 @@ export class Live2DViewer extends LitElement {
     if (this.modelLoad.pending || !this.isViewportControlKey(e.code)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.playbackBar && e.composedPath().includes(this.playbackBar)) return;
-    const tag = this.shadowRoot!.activeElement?.tagName;
-    const isTyping =
-      tag === "INPUT" ||
-      tag === "TEXTAREA" ||
-      tag === "SELECT" ||
-      (this.shadowRoot!.activeElement as HTMLElement | null)?.isContentEditable;
-    if (isTyping) return;
+    if (isEditingField(e)) return;
     e.preventDefault();
     const isFirstPress = !this.viewportPressedKeys.has(e.code);
     this.viewportPressedKeys.add(e.code);
@@ -1579,6 +1602,16 @@ export class Live2DViewer extends LitElement {
     </div>
   </div>
 </details>
+
+${this.layersController && this.layers.length > 0 ? keyed(this.layersController, html`
+  <stellar-layers-panel
+    class="panel"
+    part="panel layers-panel"
+    ?inert=${loading}
+    .layers=${this.layers}
+    @layer-change=${this.changeLayer}
+  ></stellar-layers-panel>
+`) : null}
 
 <!-- Credits -->
 <div class="panel credits" part="panel credits">

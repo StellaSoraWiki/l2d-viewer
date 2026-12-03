@@ -257,6 +257,7 @@ export class StellarField extends LitElement {
     const isDisabled = this.isDisabled;
     const input = html`
       <input
+        part="input"
         id=${this.inputId}
         .value=${live(this.value)}
         type=${this.type}
