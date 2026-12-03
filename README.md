@@ -29,6 +29,13 @@ To use WebGL directly, set `prefers-webgpu="false"` before the viewer initialize
 
 For a viewer created in JavaScript, set `viewer.prefersWebGPU = false` before adding it to the document.
 
+## Release checklist
+
+- Bump version in package.json
+- Tag new release after automatic and manual testing
+- Create new release in GitHub UI
+- After ~15 minutes for JSDelivr deployment, deploy onto SSW
+
 ## Writing and localization
 
 Use the [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/welcome/) as the baseline for all user-facing text and code comments. When writing localized copy, also follow the applicable guide from the [Microsoft Localization Style Guides index](https://learn.microsoft.com/en-us/globalization/reference/microsoft-style-guides).
