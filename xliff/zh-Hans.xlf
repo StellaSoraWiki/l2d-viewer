@@ -219,6 +219,18 @@
   <source>Duration</source>
   <target>时长</target>
 </trans-unit>
+<trans-unit id="layer-finder-action">
+  <source>Find layer in viewport</source>
+  <target>在视口中查找图层</target>
+</trans-unit>
+<trans-unit id="layer-finder-choices">
+  <source>Layers at this point</source>
+  <target>此处的图层</target>
+</trans-unit>
+<trans-unit id="layer-finder-cycle">
+  <source>Cycle layers at pointer</source>
+  <target>循环选择指针下的图层</target>
+</trans-unit>
 <trans-unit id="layers-heading">
   <source>Layers</source>
   <target>图层</target>

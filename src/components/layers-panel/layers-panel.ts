@@ -32,6 +32,17 @@ export class StellarLayersPanel extends LitElement {
     this.visibilitySweep.cancel();
   }
 
+  @property({ attribute: false }) highlightedLayer?: string;
+
+  centerLayer(id: string): void {
+    const list = this.renderRoot.querySelector("stellar-list");
+    const row = this.renderRoot.querySelector<HTMLElement>(`[data-layer-id="${CSS.escape(id)}"]`);
+    if (!list || !row) return;
+    const scroller = list.getBoundingClientRect();
+    const bounds = row.getBoundingClientRect();
+    list.scrollTop += bounds.top + bounds.height / 2 - (scroller.top + list.clientHeight / 2);
+  }
+
   static override styles = css`
     :host {
       display: flex;
@@ -65,6 +76,12 @@ export class StellarLayersPanel extends LitElement {
       margin: 0;
       font: inherit;
       font-weight: 500;
+    }
+
+    stellar-list-item[data-finder-highlight] {
+      background: color-mix(in oklab, var(--stellar-primary) 26%, transparent);
+      outline: 1px solid var(--stellar-primary);
+      outline-offset: -1px;
     }
 
     stellar-list-item[data-hidden-layer] {
@@ -175,6 +192,7 @@ export class StellarLayersPanel extends LitElement {
       <stellar-list-item
         role="listitem"
         data-layer-id=${layer.id}
+        ?data-finder-highlight=${layer.id === this.highlightedLayer}
         title=${layer.name}
         ?data-hidden-layer=${!layer.visible}
       >

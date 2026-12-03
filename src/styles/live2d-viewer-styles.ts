@@ -194,6 +194,11 @@ export const live2DViewerStyles = css`
     }
   }
 
+  #viewport[data-finding-layer] {
+    cursor: crosshair;
+    -webkit-touch-callout: none;
+  }
+
   .framing-overlay {
     position: absolute;
     inset: 0 0 auto;
