@@ -44,14 +44,44 @@ test('zoomed mobile framing uses the visible viewport above the sheet', async ({
   expect(frame.width / frame.height).toBeCloseTo(16 / 9, 2);
 
   const downloading = page.waitForEvent('download');
-  await viewer.evaluate((el: Live2DViewer) => el.captureScreenshot());
+  const camera = await viewer.evaluate(async (el: Live2DViewer) => {
+    const { currentModel: model } = el as unknown as { currentModel: { x: number; y: number } };
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    const opening = el.shadowRoot!.querySelector('.framing-overlay > div')!.getBoundingClientRect();
+    const viewport = canvas.getBoundingClientRect();
+    const guideCenter = {
+      x: (model.x + viewport.left - opening.left) / opening.width,
+      y: (model.y + viewport.top - opening.top) / opening.height,
+    };
+    let snapshot = { x: 0, y: 0 };
+    const toBlob = canvas.toBlob;
+    canvas.toBlob = (...args) => {
+      snapshot = { x: model.x / canvas.width, y: model.y / canvas.height };
+      toBlob.call(canvas, ...args);
+    };
+    try {
+      await el.captureScreenshot();
+    } finally {
+      delete (canvas as Partial<HTMLCanvasElement>).toBlob;
+    }
+    return { guideCenter, snapshot };
+  });
   const png = await readFile((await (await downloading).path())!);
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1280, 720]);
   expect(await guide.boundingBox()).toEqual(frame);
+  expect(camera.snapshot.x).toBeCloseTo(camera.guideCenter.x, 3);
+  expect(camera.snapshot.y).toBeCloseTo(camera.guideCenter.y, 3);
 
   const canvas = viewer.locator('canvas');
   if (await supportsWebMRecording(canvas)) {
-    await viewer.evaluate((el: Live2DViewer) => el.startRecording());
+    const recording = await viewer.evaluate((el: Live2DViewer) => {
+      el.startRecording();
+      const { currentModel: model } = el as unknown as { currentModel: { x: number; y: number } };
+      const canvas = el.shadowRoot!.querySelector('canvas')!;
+      return { x: model.x / canvas.width, y: model.y / canvas.height };
+    });
+    expect(recording.x).toBeCloseTo(camera.snapshot.x, 4);
+    expect(recording.y).toBeCloseTo(camera.snapshot.y, 4);
     await expect(guide).toBeHidden();
     const preview = (await canvas.boundingBox())!;
     expect(preview.x).toBeCloseTo(frame.x, 1);
