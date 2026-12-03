@@ -1,5 +1,6 @@
 import { LitElement, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, Graphics, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
@@ -30,6 +31,7 @@ import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/list-item/list-item.js";
 
+import { applyBackground, BackgroundPreference } from "./viewport/background.js";
 import {
   clampScale,
   getExportModelPosition,
@@ -145,6 +147,7 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   private playbackController?: PlaybackController;
   private playbackSelection?: { group: string; value: string };
+  private readonly backgroundPreference = new BackgroundPreference();
   private currentModel: InstanceType<typeof Live2DModel> | null = null;
   private currentModelJson: Record<string, unknown> & { FileReferences?: { Motions?: Record<string, { File?: string }[]>; Expressions?: { Name?: string; File?: string }[] } } | null = null;
   private modelVariants: ModelVariant[] = [];
@@ -285,6 +288,7 @@ export class Live2DViewer extends LitElement {
       app.ticker.add((ticker) => {
         this.playbackController?.advance(ticker.deltaMS, this.playbackLoop);
       });
+      applyBackground(app.renderer, this.backgroundPreference.color);
       container.appendChild(app.canvas);
       this.resizeRenderer();
       this.rootResizeObserver = new ResizeObserver(() => this.resizeRenderer());
@@ -295,6 +299,23 @@ export class Live2DViewer extends LitElement {
     });
     this.pixiInit = init;
     return init;
+  }
+
+  private selectBackground(event: CustomEvent<ButtonGroupChangeDetail>): void {
+    this.backgroundPreference.select(event.detail.value);
+    this.updateBackground();
+  }
+
+  private changeCustomBackground(event: Event): void {
+    this.backgroundPreference.setCustomColor((event.currentTarget as HTMLInputElement).value);
+    this.updateBackground();
+  }
+
+  private updateBackground(): void {
+    if (this.app?.renderer) {
+      applyBackground(this.app.renderer, this.backgroundPreference.color);
+    }
+    this.requestUpdate();
   }
 
   private setupPanListeners(): void {
@@ -1325,17 +1346,18 @@ export class Live2DViewer extends LitElement {
   }
 
   override render() {
-    const loading = this.modelLoad.pending;
+    const loadSignal = this.modelLoad.signal;
+    const loading = loadSignal !== null;
     return html`
       <section id="viewport" part="viewport" data-testid="viewport" ?inert=${loading} autofocus tabindex="0"></section>
 
-      ${loading ? html`
+      ${loadSignal ? keyed(loadSignal, html`
         <div class="model-load-overlay">
           <div class="model-load-center">
             <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
           </div>
         </div>
-      ` : ""}
+      `) : ""}
 
       ${this.isDragging
         ? html`
@@ -1452,6 +1474,29 @@ export class Live2DViewer extends LitElement {
             <stellar-button part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?disabled=${!this.isRecording && (loading || this.currentModel === null)}>
               ${this.isRecording ? msg('Stop recording') : msg('Start recording')}<kbd part="kbd">R</kbd>
             </stellar-button>
+          </div>
+          <div class="stack" part="stack">
+            <span class="section-label" part="section-label" id="backgroundLabel">${msg('Background')}</span>
+            <stellar-button-group
+              part="button-group"
+              aria-labelledby="backgroundLabel"
+              selected-value=${this.backgroundPreference.selection}
+              @change=${this.selectBackground}
+            >
+              <stellar-button value="none">${msg('None')}</stellar-button>
+              <stellar-button value="black">${msg('Black')}</stellar-button>
+              <stellar-button value="blue">${msg('Blue')}</stellar-button>
+              <stellar-button value="green">${msg('Green')}</stellar-button>
+              <stellar-button value="custom">${msg('Custom', { id: 'background-custom' })}</stellar-button>
+            </stellar-button-group>
+            ${this.backgroundPreference.selection === 'custom' ? html`
+              <input
+                type="color"
+                aria-label=${msg('Custom background color')}
+                .value=${this.backgroundPreference.customColor}
+                @input=${this.changeCustomBackground}
+              >
+            ` : null}
           </div>
           <div class="stack" part="stack" ?inert=${loading}>
             <span class="section-label" part="section-label" id="exportResolutionLabel">${msg('Export resolution')}</span>

@@ -12,6 +12,62 @@ test.describe('Core logic', () => {
     await loadFixture(page);
   });
 
+  test('stages the loading fades separately for each request', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const viewer = await gotoViewer(page);
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    await page.route('**/first-load.zip', async route => {
+      await first.promise;
+      await route.abort().catch(() => {});
+    });
+    await page.route('**/second-load.zip', async route => {
+      await second.promise;
+      await route.fulfill({ path: fixturePath });
+    });
+
+    const overlay = viewer.locator('.model-load-overlay');
+    const opacityAt = (time: number) => overlay.evaluate((layer, time) => {
+      const spinner = layer.querySelector('.model-load-center')!;
+      return [layer, spinner].map(element => {
+        const [fade] = element.getAnimations().filter(animation =>
+          animation instanceof CSSAnimation && animation.animationName === 'model-load-fade'
+        );
+        fade.pause();
+        fade.currentTime = time;
+        return Number(getComputedStyle(element).opacity);
+      });
+    }, time);
+
+    try {
+      await viewer.evaluate((el: Live2DViewer) => { el.archivePath = './first-load.zip'; });
+      expect(await opacityAt(199)).toEqual([0, 0]);
+      const [layerDuringFade, spinnerBeforeFade] = await opacityAt(1200);
+      expect(layerDuringFade).toBeGreaterThan(0);
+      expect(layerDuringFade).toBeLessThan(1);
+      expect(spinnerBeforeFade).toBe(0);
+      expect(await opacityAt(2200)).toEqual([1, 0]);
+      const [, spinnerDuringFade] = await opacityAt(2450);
+      expect(spinnerDuringFade).toBeGreaterThan(0);
+      expect(spinnerDuringFade).toBeLessThan(1);
+      expect(await opacityAt(2700)).toEqual([1, 1]);
+
+      const previousOverlay = await overlay.elementHandle();
+      const replacementRequested = page.waitForRequest('**/second-load.zip');
+      await viewer.evaluate((el: Live2DViewer) => { el.archivePath = './second-load.zip'; });
+      await replacementRequested;
+      expect(await previousOverlay?.evaluate(layer => layer.isConnected)).toBe(false);
+      expect(await opacityAt(199)).toEqual([0, 0]);
+
+      second.resolve();
+      await expect(page.getByTestId('status')).toContainText(/Loaded/, { timeout: 15000 });
+      await expect(overlay).toHaveCount(0);
+    } finally {
+      first.resolve();
+      second.resolve();
+    }
+  });
+
   test('resumes a pending load after reconnect', async ({ page }) => {
     const viewer = await gotoViewer(page);
     let requests = 0;
