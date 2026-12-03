@@ -12,6 +12,24 @@ test.describe('Core logic', () => {
     await loadFixture(page);
   });
 
+  test('loads a Cubism model with WebGL when WebGPU is unavailable', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'gpu', { value: undefined });
+    });
+    const viewer = await gotoViewer(page);
+    await viewer.evaluate(el => {
+      el.remove();
+      el.setAttribute('prefer-webgpu', '');
+      document.body.append(el);
+    });
+
+    const canvas = viewer.locator('canvas');
+    await expect(canvas).toBeVisible();
+    expect(await canvas.evaluate(el => !!el.getContext('webgl2') || !!el.getContext('webgl'))).toBe(true);
+    await page.getByTestId('zip-input').setInputFiles(fixturePath);
+    await expect(page.getByTestId('status')).toContainText(/Loaded|success/i, { timeout: 15000 });
+  });
+
   test('stages the loading fades separately for each request', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const viewer = await gotoViewer(page);

@@ -114,6 +114,7 @@ export class Live2DViewer extends LitElement {
   @property({ type: String }) modelPath: string = "";
   @property({ type: String }) archivePath?: string;
   @property({ type: Boolean }) disableImportFile: boolean = false;
+  @property({ type: Boolean, attribute: "prefer-webgpu" }) preferWebGPU = false;
   @property({ type: Array }) motionGroups: string[] = [];
   @property({ type: String }) selectedGroup: string = "";
   @property({ type: Array }) motions: MotionItem[] = [];
@@ -274,14 +275,33 @@ export class Live2DViewer extends LitElement {
     const container = this.shadowRoot?.querySelector("#viewport");
     if (!container) return Promise.resolve();
 
-    const app = new Application();
-    const init = app.init({
+    const options = {
       resolution: this.getResolutionValue(),
       autoDensity: true,
       antialias: true,
       backgroundAlpha: 0,
       preserveDrawingBuffer: true,
-    }).then(() => {
+    };
+    const preferWebGPU = this.preferWebGPU;
+    const createApp = async (): Promise<Application | null> => {
+      if (preferWebGPU) {
+        const app = new Application();
+        try {
+          await app.init({ ...options, preference: ["webgpu"] });
+          return app;
+        } catch (error) {
+          if (app.renderer) app.destroy(true);
+          if (this.pixiInit !== init) return null;
+          console.debug("WebGPU initialization failed. Falling back to WebGL.", error);
+        }
+      }
+
+      const app = new Application();
+      await app.init(preferWebGPU ? { ...options, preference: ["webgl"] } : options);
+      return app;
+    };
+    const init = createApp().then(app => {
+      if (!app) return;
       if (this.pixiInit !== init) {
         app.destroy(true);
         return;
