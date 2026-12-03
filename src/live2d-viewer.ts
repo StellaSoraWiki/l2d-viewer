@@ -114,7 +114,11 @@ export class Live2DViewer extends LitElement {
   @property({ type: String }) modelPath: string = "";
   @property({ type: String }) archivePath?: string;
   @property({ type: Boolean }) disableImportFile: boolean = false;
-  @property({ type: Boolean, attribute: "prefer-webgpu" }) preferWebGPU = false;
+  @property({
+    attribute: "prefers-webgpu",
+    converter: (value) => value !== "false",
+  })
+  prefersWebGPU = true;
   @property({ type: Array }) motionGroups: string[] = [];
   @property({ type: String }) selectedGroup: string = "";
   @property({ type: Array }) motions: MotionItem[] = [];
@@ -282,9 +286,8 @@ export class Live2DViewer extends LitElement {
       backgroundAlpha: 0,
       preserveDrawingBuffer: true,
     };
-    const preferWebGPU = this.preferWebGPU;
     const createApp = async (): Promise<Application | null> => {
-      if (preferWebGPU) {
+      if (this.prefersWebGPU) {
         const app = new Application();
         try {
           await app.init({ ...options, preference: ["webgpu"] });
@@ -297,7 +300,7 @@ export class Live2DViewer extends LitElement {
       }
 
       const app = new Application();
-      await app.init(preferWebGPU ? { ...options, preference: ["webgl"] } : options);
+      await app.init({ ...options, preference: ["webgl"] });
       return app;
     };
     const init = createApp().then(app => {
