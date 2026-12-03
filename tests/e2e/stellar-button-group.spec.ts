@@ -63,7 +63,7 @@ test.describe("stellar-button-group", () => {
         });
     });
 
-    await buttons.nth(2).click();
+    await buttons.nth(2).locator("button").click();
     await expect(buttons.nth(2)).toHaveAttribute("selected", "");
     await expect(buttons.nth(2).locator("button")).toHaveAttribute(
       "aria-checked",
@@ -110,7 +110,7 @@ test.describe("stellar-button-group", () => {
     await page.keyboard.press("Tab");
     await expect(innerButtons.nth(1)).not.toBeFocused();
 
-    await buttons.nth(2).click();
+    await buttons.nth(2).locator("button").click();
     await expect(innerButtons.nth(2)).toHaveAttribute("tabindex", "0");
     await expect(innerButtons.nth(1)).toHaveAttribute("tabindex", "-1");
   });

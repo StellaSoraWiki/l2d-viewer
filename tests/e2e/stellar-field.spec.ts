@@ -35,7 +35,7 @@ test.describe("stellar-field", () => {
     });
 
     await expect(field.locator("input")).toBeFocused();
-    await field.locator("input").fill("5");
+    await page.keyboard.press("5");
     await field.locator("input").blur();
     await expect(page.locator("output")).toHaveText("input change");
   });

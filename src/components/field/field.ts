@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { live } from "lit/directives/live.js";
 import { customElement, property, query } from "lit/decorators.js";
 
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
@@ -158,6 +159,9 @@ export class StellarField extends LitElement {
   private handleChange(event: Event): void {
     this.value = (event.target as HTMLInputElement).value;
     this.syncFormValue();
+    if (!event.composed) {
+      this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    }
   }
 
   private syncFormValue(): void {
@@ -254,7 +258,7 @@ export class StellarField extends LitElement {
     const input = html`
       <input
         id=${this.inputId}
-        .value=${this.value}
+        .value=${live(this.value)}
         type=${this.type}
         name=${this.name}
         placeholder=${this.placeholder}

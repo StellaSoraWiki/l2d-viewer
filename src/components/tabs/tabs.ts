@@ -36,9 +36,6 @@ export class StellarTabs extends LitElement {
         flex-direction: column;
       }
 
-      ::slotted(stellar-tab) {
-        display: contents;
-      }
     `,
   ];
 
