@@ -85,6 +85,25 @@ test.describe("stellar-button-group", () => {
       .toEqual(["1440p"]);
   });
 
+  test("selects a requested value once its button is added", async ({ page }) => {
+    await page.setContent(`
+      <stellar-button-group selected-value="1080p">
+        <stellar-button value="720p">720p</stellar-button>
+      </stellar-button-group>
+    `);
+    const group = page.locator("stellar-button-group");
+    await expect(group.getByRole("radio", { name: "720p" })).toBeChecked();
+
+    await group.evaluate(element => {
+      const button = document.createElement("stellar-button");
+      button.setAttribute("value", "1080p");
+      button.textContent = "1080p";
+      element.append(button);
+    });
+    await expect(group.getByRole("radio", { name: "1080p" })).toBeChecked();
+    await expect(group.getByRole("radio", { name: "720p" })).not.toBeChecked();
+  });
+
   test("keeps only the selected radio in the tab order", async ({ page }) => {
     await page.setContent(`
       <stellar-button-group aria-label="Resolution" selected-value="1080p">
