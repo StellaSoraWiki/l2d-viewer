@@ -1,5 +1,6 @@
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, Graphics, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
@@ -1302,17 +1303,18 @@ export class Live2DViewer extends LitElement {
   }
 
   override render() {
-    const loading = this.modelLoad.pending;
+    const loadSignal = this.modelLoad.signal;
+    const loading = loadSignal !== null;
     return html`
       <section id="viewport" part="viewport" data-testid="viewport" ?inert=${loading} autofocus tabindex="0"></section>
 
-      ${loading ? html`
+      ${loadSignal ? keyed(loadSignal, html`
         <div class="model-load-overlay">
           <div class="model-load-center">
             <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
           </div>
         </div>
-      ` : ""}
+      `) : ""}
 
       ${this.isDragging
         ? html`
