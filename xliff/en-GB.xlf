@@ -358,6 +358,18 @@
   <source>Actions</source>
   <note from="lit-localize">Shortcut group label</note>
 </trans-unit>
+<trans-unit id="s5e8250fb85d64c23">
+  <source>Close</source>
+</trans-unit>
+<trans-unit id="sd79037cc4394d23e">
+  <source>Search shortcuts</source>
+</trans-unit>
+<trans-unit id="s637a4a2b98c38d26">
+  <source>No matching shortcuts</source>
+</trans-unit>
+<trans-unit id="se3b4c857f91f80d7">
+  <source>Keyboard shortcuts</source>
+</trans-unit>
 </body>
 </file>
 </xliff>
