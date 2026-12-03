@@ -165,14 +165,37 @@ test.describe('Core logic', () => {
     await expect(page.getByTestId('status')).toContainText(/Loaded/, { timeout: 15000 });
   });
 
-  test('motions can be selected', async ({ page }) => {
+  test('selected Cubism motion can be played, paused, and scrubbed', async ({ page }) => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
-    const motions = await viewer.evaluate((el: Live2DViewer) => el.motions);
-    expect(motions.length).toBeGreaterThan(0);
+    const bar = viewer.locator('stellar-playback-bar');
+    const slider = bar.getByRole('slider');
+    await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.selectedMotion)).toBe('0');
+    await expect(bar.getByRole('button', { name: 'Stop playback' })).toBeVisible();
+
     await viewer.getByTestId('motion-collection').getByTestId('tile-btn').nth(1).click();
-    const selectedMotion = await viewer.evaluate((el: Live2DViewer) => el.selectedMotion);
-    expect(Number.parseInt(selectedMotion)).toBe(1);
+    await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.selectedMotion)).toBe('1');
+    await expect.poll(() => slider.evaluate((el: HTMLInputElement) => el.valueAsNumber)).toBeGreaterThan(0);
+    await bar.getByRole('button', { name: 'Stop playback' }).click();
+
+    // Seeking must update the actual model pose as well as the slider.
+    const canvas = viewer.locator('canvas');
+    await slider.press('Home');
+    const start = await canvas.evaluate(async (el: HTMLCanvasElement) => {
+      // Allow Pixi to draw the pose at the start before capturing it.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return el.toDataURL();
+    });
+    await slider.press('End');
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).not.toBe(start);
+    await expect.poll(() => slider.evaluate((el: HTMLInputElement) => el.valueAsNumber - Number(el.max))).toBeCloseTo(0, 10);
+
+    const loop = bar.getByRole('button', { name: 'Loop playback' });
+    await expect(loop).toHaveAttribute('aria-pressed', 'true');
+    await loop.click();
+    await expect(loop).toHaveAttribute('aria-pressed', 'false');
+    await bar.getByRole('button', { name: 'Start playback' }).click();
+    await expect(bar.getByRole('button', { name: 'Stop playback' })).toBeVisible();
   });
 
   test('invalid archive doesn\'t load', async ({ page }) => {
