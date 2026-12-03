@@ -22,13 +22,31 @@ export class StellarLayersPanel extends LitElement {
 
   static override styles = css`
     :host {
-      display: block;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      flex: none;
+      max-block-size: var(--layers-max-height, none);
     }
 
     section {
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-block-size: 0;
+    }
+
+    stellar-panel-header {
+      flex: none;
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--stellar-base);
+    }
+
+    stellar-list {
+      min-block-size: 0;
+      overflow: auto;
     }
 
     h2 {

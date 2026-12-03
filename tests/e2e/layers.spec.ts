@@ -101,3 +101,46 @@ test("edits the opacity and visibility of a paused Cubism layer", async ({ page 
   await expect(page.getByTestId("status")).toContainText(/Loaded/);
   await expect(panel.getByRole("spinbutton", { name: "Opacity percent for Named layer" })).toHaveValue("100");
 });
+
+for (const width of [800, 360]) {
+  test(`scrolls Layers independently in a ${width}px-wide embed`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await loadFixture(page);
+
+    const viewer = page.getByTestId("viewer");
+    await viewer.evaluate((el, width) => {
+      el.style.width = `${width}px`;
+      el.style.height = "280px";
+    }, width);
+
+    const controls = viewer.getByTestId("controls");
+    const panel = viewer.locator("stellar-layers-panel");
+    const heading = panel.getByRole("heading", { name: "Layers" });
+    await heading.scrollIntoViewIfNeeded();
+
+    const controlsHeight = await controls.evaluate(el => el.clientHeight);
+    const panelHeight = await panel.evaluate(el => el.getBoundingClientRect().height);
+    expect(Math.abs(panelHeight - controlsHeight * 0.9)).toBeLessThan(3);
+
+    const list = panel.getByRole("list");
+    const lastToggle = list.getByRole("button").last();
+    await lastToggle.focus();
+    await expect(lastToggle).toBeFocused();
+    await expect(lastToggle).toBeInViewport({ ratio: 1 });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+
+    await panel.evaluate(el => el.scrollIntoView({ block: "start" }));
+    const headingTop = (await heading.boundingBox())!.y;
+    await list.getByRole("button").first().focus();
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    expect((await heading.boundingBox())!.y).toBeCloseTo(headingTop, 0);
+
+    await panel.evaluate(el => {
+      el.layers = el.layers.slice(0, 1);
+    });
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    expect(await list.evaluate(el => el.scrollHeight)).toBe(await list.evaluate(el => el.clientHeight));
+    expect(await panel.evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(panelHeight);
+  });
+}
