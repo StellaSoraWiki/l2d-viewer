@@ -62,3 +62,53 @@ test('recording preview fits after resize and preserves its capture resolution',
   expect((await stat((await download.path())!)).size).toBeGreaterThan(0);
   await expect.poll(async () => (await canvas.boundingBox())?.height).toBe(720);
 });
+
+test.describe('high-density exports', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 800, height: 600 } });
+
+  test('Viewport snapshots use canvas CSS dimensions at device density', async ({ page }) => {
+    const viewer = page.getByTestId('viewer');
+    const canvas = viewer.locator('canvas');
+    await viewer.evaluate((el: Live2DViewer) => {
+      el.exportResolution = 'viewport';
+      el.resolution = 'device';
+    });
+    const original = await canvas.evaluate((el: HTMLCanvasElement) => {
+      const { width, height } = el.getBoundingClientRect();
+      return { css: [width, height], pixels: [el.width, el.height] };
+    });
+    const expected = original.css.map(size => Math.round(size * 2));
+    expect(original.pixels).toEqual(expected);
+
+    const downloading = page.waitForEvent('download');
+    await viewer.evaluate((el: Live2DViewer) => el.captureScreenshot());
+    const png = await readFile((await (await downloading).path())!);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual(expected);
+    expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual(original.pixels);
+  });
+
+  test('Viewport recording uses device density with a 1x preview buffer', async ({ page }) => {
+    const viewer = page.getByTestId('viewer');
+    const canvas = viewer.locator('canvas');
+    test.skip(!await supportsWebMRecording(canvas), 'This browser cannot record a canvas to WebM');
+    await viewer.evaluate(async (el: Live2DViewer) => {
+      el.exportResolution = 'viewport';
+      el.resolution = '1';
+      await el.updateComplete;
+    });
+    const original = await canvas.evaluate((el: HTMLCanvasElement) => {
+      const { width, height } = el.getBoundingClientRect();
+      return { css: [width, height], pixels: [el.width, el.height] };
+    });
+    expect(original.pixels).toEqual(original.css);
+    const expected = original.css.map(size => Math.round(size * 2));
+
+    await viewer.evaluate((el: Live2DViewer) => el.startRecording());
+    expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual(expected);
+    const downloading = page.waitForEvent('download');
+    await viewer.evaluate((el: Live2DViewer) => el.toggleRecording());
+    const download = await downloading;
+    expect(download.suggestedFilename()).toContain(`recording-${expected.join('x')}-`);
+    expect((await stat((await download.path())!)).size).toBeGreaterThan(0);
+  });
+});
