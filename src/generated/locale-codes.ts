@@ -4,7 +4,7 @@
 /**
  * The locale code that templates in this source code are written in.
  */
-export const sourceLocale = `en`;
+export const sourceLocale = `en-US`;
 
 /**
  * The other locale codes that this application is localized into. Sorted
@@ -12,6 +12,11 @@ export const sourceLocale = `en`;
  */
 export const targetLocales = [
   `en-GB`,
+  `fil-PH`,
+  `ja-JP`,
+  `ko-KR`,
+  `th-TH`,
+  `vi-VN`,
   `zh-Hans`,
 ] as const;
 
@@ -19,7 +24,12 @@ export const targetLocales = [
  * All valid project locale codes. Sorted lexicographically.
  */
 export const allLocales = [
-  `en`,
+  `en-US`,
   `en-GB`,
+  `fil-PH`,
+  `ja-JP`,
+  `ko-KR`,
+  `th-TH`,
+  `vi-VN`,
   `zh-Hans`,
 ] as const;

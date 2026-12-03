@@ -313,6 +313,8 @@ export const live2DViewerStyles = css`
   #status {
     right: 0;
     top: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
 
   .panel {

@@ -7,7 +7,7 @@ import { unzipSync } from "fflate";
 import { CubismInternalModel, Live2DModel, Live2DPlugin } from "untitled-pixi-live2d-engine/cubism";
 import { Maximize, Minimize, MoveHorizontal, MoveVertical, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
 
-import { configureLocalization, localized, msg } from '@lit/localize';
+import { configureLocalization, localized, msg, str } from '@lit/localize';
 import { sourceLocale, targetLocales } from './generated/locale-codes.js';
 
 import { destroyModel, loadArchiveModel } from "./loading/archive-model.js";
@@ -93,29 +93,23 @@ function isEditingField(event: KeyboardEvent): boolean {
   );
 }
 
-async function syncLocale() {
-  const findTargetLocale = (language: string) => {
-    const normalizedLanguage = language.toLowerCase();
-    const exactLocale = targetLocales.find(
-      locale => locale.toLowerCase() === normalizedLanguage
-    );
-    if (exactLocale) return exactLocale;
-
-    const languageCode = normalizedLanguage.split("-")[0];
-    return targetLocales.find(
-      locale => locale.toLowerCase().split("-")[0] === languageCode
-    );
-  };
-
-  const activeLocale = navigator.languages
-    .map(findTargetLocale)
-    .find((locale): locale is (typeof targetLocales)[number] => locale !== undefined);
-  if (activeLocale) await setLocale(activeLocale);
+function syncLocale(): void {
+  for (const language of navigator.languages) {
+    const normalized = language.toLowerCase();
+    const exact = targetLocales.find(locale => locale.toLowerCase() === normalized);
+    const base = normalized.split("-")[0];
+    const match = exact ?? (sourceLocale.toLowerCase() === normalized || base === sourceLocale.toLowerCase().split("-")[0]
+      ? sourceLocale
+      : targetLocales.find(locale => locale.toLowerCase().split("-")[0] === base));
+    if (match) {
+      void setLocale(match).catch(console.error);
+      return;
+    }
+  }
+  void setLocale(sourceLocale);
 }
 
-window.addEventListener("languagechange", () => {
-  syncLocale();
-})
+window.addEventListener("languagechange", syncLocale);
 
 type ModelVariant = { name: string; files: File[] };
 
@@ -144,7 +138,16 @@ export class Live2DViewer extends LitElement {
   @property({ type: Boolean }) showFramingPreview: boolean = true;
   @property({ type: Boolean }) mouseTracking: boolean = false;
   @property({ type: Boolean }) enableArrowKeyPan: boolean = false;
-  @property({ type: String }) statusMsg: string = "";
+  @state() private statusMessage: string | (() => string) = "";
+
+  @property({ type: String })
+  get statusMsg(): string {
+    return typeof this.statusMessage === "function" ? this.statusMessage() : this.statusMessage;
+  }
+
+  set statusMsg(value: string) {
+    this.statusMessage = value;
+  }
   @property({ type: Boolean }) isDragging: boolean = false;
   @property({ type: Boolean }) isRecording: boolean = false;
   @property({ type: Boolean, reflect: true }) isFullscreen: boolean = false;
@@ -227,6 +230,7 @@ export class Live2DViewer extends LitElement {
   }
 
   override updated(changedProperties: Map<string, unknown>): void {
+    this.lang = getLocale();
     if (["panX", "panY", "scale", "exportResolution", "customWidth", "customHeight"]
       .some(property => changedProperties.has(property))) {
       this.updateView();
@@ -545,8 +549,8 @@ export class Live2DViewer extends LitElement {
         await document.exitFullscreen();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.statusMsg = `Fullscreen failed: ${msg}`;
+      console.error(err);
+      this.statusMessage = () => msg("Couldn’t switch fullscreen mode");
     }
   }
 
@@ -708,7 +712,7 @@ export class Live2DViewer extends LitElement {
 
     const canvasBlob = await capture;
     if (!canvasBlob) {
-      this.statusMsg = "Screenshot failed";
+      this.statusMessage = () => msg("Couldn’t save the screenshot");
       return;
     }
 
@@ -717,7 +721,7 @@ export class Live2DViewer extends LitElement {
     link.href = URL.createObjectURL(canvasBlob);
     link.click();
 
-    this.statusMsg = `Saved screenshot (${target.width}x${target.height})`;
+    this.statusMessage = () => msg(str`Saved screenshot (${target.width} × ${target.height})`);
   }
 
   toggleRecording(): void {
@@ -737,7 +741,7 @@ export class Live2DViewer extends LitElement {
       ? ["video/webm;codecs=vp9", "video/webm"].find(type => MediaRecorder.isTypeSupported(type))
       : undefined;
     if (!mimeType) {
-      this.statusMsg = "Video recording is unavailable";
+      this.statusMessage = () => msg("Video recording is unavailable");
       return;
     }
 
@@ -753,7 +757,7 @@ export class Live2DViewer extends LitElement {
     } catch {
       stream?.getTracks().forEach(track => track.stop());
       this.resizeRenderer();
-      this.statusMsg = "Video recording is unavailable";
+      this.statusMessage = () => msg("Video recording is unavailable");
       return;
     }
 
@@ -771,13 +775,13 @@ export class Live2DViewer extends LitElement {
       a.href = URL.createObjectURL(blob);
       a.download = `live2d-recording-${target.width}x${target.height}-${Date.now()}.webm`;
       a.click();
-      this.statusMsg = "Video export complete!";
+      this.statusMessage = () => msg("Video exported");
     }, { signal: this.abortController.signal });
 
     this.mediaRecorder = recorder;
     this.isRecording = true;
     this.resizeRenderer();
-    this.statusMsg = `Recording video (${target.width}x${target.height})...`;
+    this.statusMessage = () => msg(str`Recording video (${target.width} × ${target.height})…`);
   }
 
   async loadModelSource(source: string | File[]): Promise<void> {
@@ -801,9 +805,9 @@ export class Live2DViewer extends LitElement {
     try {
       await load(signal);
       if (restoreOnFailure && !signal.aborted && !this.currentModel && this.lastModelSource) {
-        const status = this.statusMsg;
+        const status = this.statusMessage;
         await this.replaceModel(this.lastModelSource, this.modelVariants, signal);
-        if (!signal.aborted && status) this.statusMsg = status;
+        if (!signal.aborted && status) this.statusMessage = status;
       }
     } finally {
       if (!signal.aborted) this.pendingModelLoad = null;
@@ -832,7 +836,7 @@ export class Live2DViewer extends LitElement {
       if (signal.aborted) return;
       const app = this.app;
       if (!app) {
-        this.statusMsg = `Load failed: renderer not initialized`;
+        this.statusMessage = () => msg("Couldn’t start the renderer");
         return;
       }
 
@@ -845,7 +849,10 @@ export class Live2DViewer extends LitElement {
         const modelFile = source.find(
           (f) => f.name.endsWith(".model3.json") || f.name.endsWith(".model.json")
         );
-        if (!modelFile) throw new Error("No model settings file found!");
+        if (!modelFile) {
+          this.statusMessage = () => msg("No model settings file found");
+          return;
+        }
         json = JSON.parse(await modelFile.text());
       }
 
@@ -915,11 +922,11 @@ export class Live2DViewer extends LitElement {
         : motions[0]?.value;
       if (motionToPlay !== undefined) void this.playMotion(group, motionToPlay);
       if (restoring) this.playExpression();
-      this.statusMsg = `Loaded model successfully!`;
+      this.statusMessage = () => msg("Loaded model");
     } catch (err: any) {
       if (signal.aborted || err?.name === "AbortError") return;
       console.error(err);
-      this.statusMsg = `Load failed: ${err.message || err}`;
+      this.statusMessage = () => msg("Couldn’t load the model");
     } finally {
       if (candidate) destroyModel(candidate);
     }
@@ -1039,8 +1046,10 @@ export class Live2DViewer extends LitElement {
 
       // { 'nested/directory/structure.txt': Uint8Array(2) [97, 97] }
       const modelKeys = Object.keys(zip).filter((k) => k.endsWith(".model3.json") || k.endsWith(".model.json"))
-      if (!modelKeys.length)
-        throw new Error("No .model3.json or .model.json found in ZIP!");
+      if (!modelKeys.length) {
+        this.statusMessage = () => msg("The ZIP file has no .model3.json or .model.json file");
+        return;
+      }
 
       const makeNormalizedFiles = (baseDir: string): File[] => {
         const normalizedFiles: File[] = [];
@@ -1109,7 +1118,8 @@ export class Live2DViewer extends LitElement {
       if (!signal.aborted) await this.replaceModel(variants[0]?.files ?? [], variants, signal);
     } catch (err: any) {
       if (signal.aborted) return;
-      this.statusMsg = `ZIP load failed: ${err.message || err}`;
+      console.error(err);
+      this.statusMessage = () => msg("Couldn’t read the ZIP file");
     }
   }
 
@@ -1137,9 +1147,8 @@ export class Live2DViewer extends LitElement {
       await this.loadArchiveFile(file, signal);
     } catch (err: unknown) {
       if (signal.aborted) return;
-      const msg = err instanceof Error ? err.message : String(err);
       console.error(err);
-      this.statusMsg = `Archive load failed: ${msg}`;
+      this.statusMessage = () => msg("Couldn’t load the archive");
     }
   }
 
@@ -1265,6 +1274,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private renderTileGrid<T>(
+    label: string,
     items: T[],
     selectedValue: string,
     onSelect: (val: string) => void,
@@ -1275,6 +1285,7 @@ export class Live2DViewer extends LitElement {
     const selectedIndex = vals.indexOf(selectedValue);
     return html`
       <stellar-tile-grid
+        .label=${label}
         part="tile-grid"
         selected-index=${selectedIndex}
         @tile-select=${(e: CustomEvent<TileGridSelectDetail>) => {
@@ -1312,6 +1323,9 @@ export class Live2DViewer extends LitElement {
   }
 
   override render() {
+    const motionGroupsLabel = msg('Motion Group', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' });
+    const motionsLabel = msg('Motion', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' });
+    const expressionsLabel = msg('Expression', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' });
     const loadSignal = this.modelLoad.signal;
     const loading = loadSignal !== null;
     return html`
@@ -1338,7 +1352,7 @@ export class Live2DViewer extends LitElement {
         <div class="small-screen-actions" part="small-screen-actions">
           <stellar-icon-button
             variant="primary"
-            label="${msg('Import')}"
+            aria-label=${msg('Import')} title=${msg('Import')}
             part="button import-button"
             data-testid="import-action"
             ?hidden=${this.disableImportFile}
@@ -1354,7 +1368,7 @@ export class Live2DViewer extends LitElement {
             ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)
       }
           </stellar-icon-button>
-          <stellar-icon-button variant="base" label="${msg('Screenshot')}" class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null} ?disabled=${loading}>
+          <stellar-icon-button variant="base" aria-label=${msg('Screenshot')} title=${msg('Screenshot')} class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null} ?disabled=${loading}>
             ${unsafeHTML(ScanSquare)}
           </stellar-icon-button>
           <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null} ?disabled=${loading && !this.isRecording}>
@@ -1376,8 +1390,9 @@ export class Live2DViewer extends LitElement {
             @loop-change=${(event: PlaybackLoopChangeEvent) => { this.playbackLoop = event.detail.loop; }}
           ></stellar-playback-bar>
           <div class="stack" part="stack" data-testid="motion-group-collection">
-            <span class="section-label" part="section-label">${msg('Motion Group', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' })}</span>
+            <span class="section-label" part="section-label">${motionGroupsLabel}</span>
             ${this.renderTileGrid(
+        motionGroupsLabel,
         this.motionGroups,
         this.selectedGroup,
         (g: string) => {
@@ -1396,8 +1411,9 @@ export class Live2DViewer extends LitElement {
       )}
           </div>
           <div class="stack" part="stack" data-testid="motion-collection">
-            <span class="section-label" part="section-label">${msg('Motion', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' })}</span>
+            <span class="section-label" part="section-label">${motionsLabel}</span>
             ${this.renderTileGrid(
+        motionsLabel,
         this.motions,
         this.selectedMotion,
         (mVal: string) => {
@@ -1408,8 +1424,9 @@ export class Live2DViewer extends LitElement {
       )}
           </div>
           <div class="stack" part="stack" data-testid="expression-collection">
-            <span class="section-label" part="section-label">${msg('Expression', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' })}</span>
+            <span class="section-label" part="section-label">${expressionsLabel}</span>
             ${this.renderTileGrid(
+        expressionsLabel,
         this.expressions,
         this.selectedExpression,
         (xVal: string) => {
@@ -1638,8 +1655,8 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
 
 <!-- Credits -->
 <div class="panel credits" part="panel credits">
-  <span part="credits-text">Based on <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D viewer</a></span>
-  <span part="credits-text"><a part="link" target="_blank" href="https://github.com/ParasailNumerous/l2d-viewer">Source code</a></span>
+  <span part="credits-text">${msg(html`Based on <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D viewer</a>`, { id: "credits-based-on" })}</span>
+  <span part="credits-text"><a part="link" target="_blank" href="https://github.com/ParasailNumerous/l2d-viewer">${msg("Source code")}</a></span>
 </div>
 </aside>
 

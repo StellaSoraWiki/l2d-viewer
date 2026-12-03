@@ -1,3 +1,4 @@
+import { localized, msg } from "@lit/localize";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
@@ -21,6 +22,7 @@ const navigationKeys = new Set<TileGridNavigationKey>([
 ]);
 
 @customElement("stellar-tile-grid")
+@localized()
 export class StellarTileGrid extends LitElement {
   @property({ type: Number, reflect: true }) columns = 0;
   @property({ type: String, attribute: "min-item-width" }) minItemWidth = "6rem";
@@ -87,7 +89,7 @@ export class StellarTileGrid extends LitElement {
       <div
         class="grid"
         role="grid"
-        aria-label=${this.label || "Tile grid"}
+        aria-label=${this.label || msg("Tile grid")}
         aria-rowcount=${this.itemCount
         ? Math.ceil(this.itemCount / this.getColumnCount())
         : 0}

@@ -1,3 +1,4 @@
+import { localized, msg } from "@lit/localize";
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
@@ -7,6 +8,7 @@ let nextTabId = 0;
 export type TabActivation = "automatic" | "manual";
 
 @customElement("stellar-tab")
+@localized()
 export class StellarTab extends LitElement {
   @property({ type: String }) label = "";
   @property({ type: String }) value = "";
@@ -88,7 +90,7 @@ export class StellarTab extends LitElement {
       <div
         id=${this.panelId}
         role="tabpanel"
-        aria-label=${this.label ? `${this.label} panel` : "Tab panel"}
+        aria-label=${this.label || msg("Tab panel")}
         ?hidden=${!this.selected}
         tabindex="0"
       >

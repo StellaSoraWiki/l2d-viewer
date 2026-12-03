@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+<file target-language="th-TH" source-language="en-US" original="lit-localize-inputs" datatype="plaintext">
+<body>
+<trans-unit id="secee01d2b1ac65c4">
+  <source>Icon button</source>
+  <target>ปุ่มไอคอน</target>
+</trans-unit>
+<trans-unit id="layers-heading">
+  <source>Layers</source>
+  <target>เลเยอร์</target>
+</trans-unit>
+<trans-unit id="layer-opacity">
+  <source>Opacity percent for <x id="0" equiv-text="${layer.name}"/></source>
+  <target>ความทึบของ <x id="0" equiv-text="${layer.name}"/> (%)</target>
+</trans-unit>
+<trans-unit id="layer-visibility">
+  <source>Visibility for <x id="0" equiv-text="${layer.name}"/></source>
+  <target>การแสดง <x id="0" equiv-text="${layer.name}"/></target>
+</trans-unit>
+<trans-unit id="s0a7c62ee0774fa7a">
+  <source>Stop playback</source>
+  <target>หยุดเล่น</target>
+</trans-unit>
+<trans-unit id="s6631687eb24a48e4">
+  <source>Start playback</source>
+  <target>เริ่มเล่น</target>
+</trans-unit>
+<trans-unit id="s55cedcec0891f9f0">
+  <source>Loop playback</source>
+  <target>เล่นวนซ้ำ</target>
+</trans-unit>
+<trans-unit id="sd4755728c441b538">
+  <source>Elapsed time</source>
+  <target>เวลาที่ผ่านไป</target>
+</trans-unit>
+<trans-unit id="s51b3d035313a9c16">
+  <source>Seek playback</source>
+  <target>เลื่อนตำแหน่งการเล่น</target>
+</trans-unit>
+<trans-unit id="s92921878e886e36d">
+  <source>Duration</source>
+  <target>ระยะเวลา</target>
+</trans-unit>
+<trans-unit id="s59e235d61a805a92">
+  <source>Tab panel</source>
+  <target>แผงแท็บ</target>
+</trans-unit>
+<trans-unit id="sc3676431335cccaf">
+  <source>Tile grid</source>
+  <target>ตารางไทล์</target>
+</trans-unit>
+<trans-unit id="sb5eca06ad1eb7e0b">
+  <source>Couldn’t switch fullscreen mode</source>
+  <target>ไม่สามารถสลับโหมดเต็มหน้าจอได้</target>
+</trans-unit>
+<trans-unit id="sf63f420c2f01d37b">
+  <source>Couldn’t save the screenshot</source>
+  <target>ไม่สามารถบันทึกภาพหน้าจอได้</target>
+</trans-unit>
+<trans-unit id="s8b0ed106e306c17c">
+  <source>Saved screenshot (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)</source>
+  <target>บันทึกภาพหน้าจอแล้ว (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)</target>
+</trans-unit>
+<trans-unit id="s2e7f52da19244153">
+  <source>Video recording is unavailable</source>
+  <target>ไม่สามารถบันทึกวิดีโอได้</target>
+</trans-unit>
+<trans-unit id="sdff2bef33f72cce3">
+  <source>Video exported</source>
+  <target>ส่งออกวิดีโอแล้ว</target>
+</trans-unit>
+<trans-unit id="s5dfe734437fc75a7">
+  <source>Recording video (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)…</source>
+  <target>กำลังบันทึกวิดีโอ (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)…</target>
+</trans-unit>
+<trans-unit id="s15848d7a306d43bd">
+  <source>Couldn’t start the renderer</source>
+  <target>ไม่สามารถเริ่มตัวเรนเดอร์ได้</target>
+</trans-unit>
+<trans-unit id="s0629998530c60a42">
+  <source>No model settings file found</source>
+  <target>ไม่พบไฟล์การตั้งค่าโมเดล</target>
+</trans-unit>
+<trans-unit id="s3768c58a9ee2b64d">
+  <source>Loaded model</source>
+  <target>โหลดโมเดลแล้ว</target>
+</trans-unit>
+<trans-unit id="s25d3c16d9875aba9">
+  <source>Couldn’t load the model</source>
+  <target>ไม่สามารถโหลดโมเดลได้</target>
+</trans-unit>
+<trans-unit id="s6778abb154643b04">
+  <source>The ZIP file has no .model3.json or .model.json file</source>
+  <target>ไฟล์ ZIP ไม่มีไฟล์ .model3.json หรือ .model.json</target>
+</trans-unit>
+<trans-unit id="s76ea4baf61f0713b">
+  <source>Couldn’t read the ZIP file</source>
+  <target>ไม่สามารถอ่านไฟล์ ZIP ได้</target>
+</trans-unit>
+<trans-unit id="s654cce83a3431aa2">
+  <source>Couldn’t load the archive</source>
+  <target>ไม่สามารถโหลดไฟล์เก็บถาวรได้</target>
+</trans-unit>
+<trans-unit id="seeeca1734cdbf6ca">
+  <source>Loading model</source>
+  <target>กำลังโหลดโมเดล</target>
+</trans-unit>
+<trans-unit id="s3914cb410fca44d4">
+  <source>Import</source>
+  <target>นำเข้า</target>
+</trans-unit>
+<trans-unit id="s12e9c9d9d9b94cf1">
+  <source>Screenshot</source>
+  <target>ภาพหน้าจอ</target>
+</trans-unit>
+<trans-unit id="sb32cad250448883a">
+  <source>Stop recording</source>
+  <target>หยุดบันทึก</target>
+</trans-unit>
+<trans-unit id="sa9da29c2219e79d4">
+  <source>Start recording</source>
+  <target>เริ่มบันทึก</target>
+</trans-unit>
+<trans-unit id="s1efbfc3937d565bd">
+  <source>Background</source>
+  <target>พื้นหลัง</target>
+</trans-unit>
+<trans-unit id="s669b18c6d2d9c95b">
+  <source>None</source>
+  <target>ไม่มี</target>
+</trans-unit>
+<trans-unit id="s5e3cb80d43a34044">
+  <source>Black</source>
+  <target>ดำ</target>
+</trans-unit>
+<trans-unit id="secf3d3a7c1693e2d">
+  <source>Blue</source>
+  <target>น้ำเงิน</target>
+</trans-unit>
+<trans-unit id="scf00d78fd5953f1c">
+  <source>Green</source>
+  <target>เขียว</target>
+</trans-unit>
+<trans-unit id="background-custom">
+  <source>Custom</source>
+  <target>กำหนดเอง</target>
+</trans-unit>
+<trans-unit id="s47f406f743ac9d21">
+  <source>Custom background color</source>
+  <target>สีพื้นหลังแบบกำหนดเอง</target>
+</trans-unit>
+<trans-unit id="s0fae70085395a77b">
+  <source>Export resolution</source>
+  <target>ความละเอียดในการส่งออก</target>
+</trans-unit>
+<trans-unit id="s54d1b2a64667e32e">
+  <source>Camera</source>
+  <target>กล้อง</target>
+</trans-unit>
+<trans-unit id="s255857544a9d5ec0">
+  <source>Reset</source>
+  <target>รีเซ็ต</target>
+</trans-unit>
+<trans-unit id="s21b06c38fc4164db">
+  <source>Advanced</source>
+  <target>ขั้นสูง</target>
+</trans-unit>
+<trans-unit id="scc8c6c80277c1d89">
+  <source>Resolution scale</source>
+  <target>ตัวคูณความละเอียด</target>
+</trans-unit>
+<trans-unit id="see3ba305d75e09c9">
+  <source>Framing guide</source>
+  <target>เส้นช่วยจัดกรอบ</target>
+</trans-unit>
+<trans-unit id="sdaa6b536b76a65f5">
+  <source>Mouse tracking</source>
+  <target>ติดตามเมาส์</target>
+</trans-unit>
+<trans-unit id="credits-based-on">
+  <source>Based on <x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>lihaohong6/StellaSoraBot Live2D viewer<x id="1" equiv-text="&lt;/a&gt;"/></source>
+  <target>อ้างอิงจาก <x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>โปรแกรมดู Live2D ของ lihaohong6/StellaSoraBot<x id="1" equiv-text="&lt;/a&gt;"/></target>
+</trans-unit>
+<trans-unit id="sfebb69bee8b5102d">
+  <source>Source code</source>
+  <target>ซอร์สโค้ด</target>
+</trans-unit>
+<trans-unit id="s0b0a02a4470de153">
+  <source>Device</source>
+  <target>อุปกรณ์</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s07f84a07b4b98e4c">
+  <source>1x</source>
+  <target>1×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s41de11f116525cf3">
+  <source>1.5x</source>
+  <target>1.5×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s08034c07b4c39937">
+  <source>2x</source>
+  <target>2×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="sd745ea0ba1e14cec">
+  <source>2.5x</source>
+  <target>2.5×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s07ff4607b4bfa62e">
+  <source>3x</source>
+  <target>3×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="safebfdf2495fa963">
+  <source>Viewport</source>
+  <target>พื้นที่แสดงผล</target>
+  <note from="lit-localize">Export resolution dropdown option</note>
+</trans-unit>
+<trans-unit id="sf0cab2483f66aa2e">
+  <source>Custom</source>
+  <target>กำหนดเอง</target>
+  <note from="lit-localize">Export resolution dropdown option</note>
+</trans-unit>
+<trans-unit id="sdcf7cff5142442e6">
+  <source>Toggle fullscreen</source>
+  <target>สลับโหมดเต็มหน้าจอ</target>
+  <note from="lit-localize">Icon button label</note>
+</trans-unit>
+<trans-unit id="s81a28b03c630b0b4">
+  <source>Custom export width</source>
+  <target>ความกว้างในการส่งออกแบบกำหนดเอง</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s259a6b881cae3f83">
+  <source>Custom export height</source>
+  <target>ความสูงในการส่งออกแบบกำหนดเอง</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s1db6360db0fbd814">
+  <source>Pan X</source>
+  <target>เลื่อนแนวนอน</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s1db6370db0fbd9c7">
+  <source>Pan Y</source>
+  <target>เลื่อนแนวตั้ง</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s2706a162264c46f1">
+  <source>Scale</source>
+  <target>มาตราส่วน</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s8dd37619f42fa90c">
+  <source>Pan</source>
+  <target>เลื่อน</target>
+  <note from="lit-localize">Label for keybinds; keep under 8 characters</note>
+</trans-unit>
+<trans-unit id="s166bd56d19670a72">
+  <source>Zoom</source>
+  <target>ซูม</target>
+  <note from="lit-localize">Label for keybinds; keep under 8 characters</note>
+</trans-unit>
+<trans-unit id="s1cfec4d5cba2e56c">
+  <source>Motion Group</source>
+  <target>กลุ่มการเคลื่อนไหว</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s191bbfc4126e2367">
+  <source>Motion</source>
+  <target>การเคลื่อนไหว</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s6ab73c998850c5ab">
+  <source>Expression</source>
+  <target>สีหน้า</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s8a4ff2bd9c13498c">
+  <source>Record</source>
+  <target>บันทึก</target>
+  <note from="lit-localize">Small screen: start recording action</note>
+</trans-unit>
+<trans-unit id="sd9ad53251f2330a5">
+  <source>Stop</source>
+  <target>หยุด</target>
+  <note from="lit-localize">Small screen: stop recording action</note>
+</trans-unit>
+<trans-unit id="s5efd695469fdfbc7">
+  <source>Drop ZIP file</source>
+  <target>วางไฟล์ ZIP</target>
+  <note from="lit-localize">Text overlaid when file is being dragged over viewport</note>
+</trans-unit>
+<trans-unit id="s49cbb899f39d446c">
+  <source>None available</source>
+  <target>ไม่มีรายการ</target>
+  <note from="lit-localize">Tile grid empty state</note>
+</trans-unit>
+</body>
+</file>
+</xliff>
