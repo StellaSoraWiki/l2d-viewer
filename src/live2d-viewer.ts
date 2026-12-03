@@ -1,7 +1,7 @@
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { Application, Graphics, extensions } from "pixi.js";
+import { Application, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
 import { Live2DModel, Live2DPlugin, MotionPriority } from "untitled-pixi-live2d-engine/cubism";
 import { Maximize, Minimize, MoveHorizontal, MoveVertical, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
@@ -28,7 +28,6 @@ import "./components/list-item/list-item.js";
 
 import {
   clampScale,
-  getExportModelPosition,
   getFramingBounds,
   getModelPosition,
   getModelScale,
@@ -142,7 +141,6 @@ export class Live2DViewer extends LitElement {
   private modelVariants: ModelVariant[] = [];
   private handledModelPath = "";
   private lastModelSource: string | File[] | null = null;
-  private overlayGraphics: Graphics | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private rootResizeObserver: ResizeObserver | null = null;
   private isPanning: boolean = false;
@@ -200,6 +198,14 @@ export class Live2DViewer extends LitElement {
   }
 
   override updated(changedProperties: Map<string, unknown>): void {
+    if (["panX", "panY", "scale", "exportResolution", "customWidth", "customHeight"]
+      .some(property => changedProperties.has(property))) {
+      this.updateView();
+    }
+    if (this.app && ["showFramingPreview", "exportResolution", "customWidth", "customHeight"]
+      .some(property => changedProperties.has(property))) {
+      this.updateFramingOverlay();
+    }
     for (const property of changedProperties.keys()) {
       if (property === "archivePath") void this.processArchivePath();
       if (property === "modelPath" && this.modelPath !== this.handledModelPath) {
@@ -241,10 +247,6 @@ export class Live2DViewer extends LitElement {
       destroyModel(this.currentModel);
       this.currentModel = null;
     }
-    if (this.overlayGraphics) {
-      this.overlayGraphics.destroy({ children: true });
-      this.overlayGraphics = null;
-    }
     if (this.app) {
       this.app.destroy(true);
       this.app = null;
@@ -277,6 +279,7 @@ export class Live2DViewer extends LitElement {
       this.resizeRenderer();
       this.rootResizeObserver = new ResizeObserver(() => this.resizeRenderer());
       this.rootResizeObserver.observe(this);
+      this.rootResizeObserver.observe(this.renderRoot.querySelector("aside")!);
     }).catch(error => {
       if (this.pixiInit === init) this.pixiInit = null;
       console.error(error);
@@ -511,11 +514,11 @@ export class Live2DViewer extends LitElement {
   }
 
   private updateView(): void {
-    if (this.isRecording) {
-      const canvas = this.app?.canvas;
-      if (canvas) this.renderModelForExport(canvas.width, canvas.height);
+    if (!this.app || !this.currentModel) return;
+    if (this.mediaRecorder) {
+      this.renderModelForExport(this.app.renderer.screen);
     } else {
-      this.fitModel();
+      this.fitModel(this.currentModel, this.getFrameBounds());
     }
   }
 
@@ -523,7 +526,6 @@ export class Live2DViewer extends LitElement {
     this.panX = 0;
     this.panY = 0;
     this.scale = 0.9;
-    this.fitModel();
   }
 
   private getResolutionValue(): number {
@@ -536,24 +538,11 @@ export class Live2DViewer extends LitElement {
     return this.clientWidth < 768;
   }
 
-  private getSmallScreenSheetHeightPx(): number {
-    const raw =
-      getComputedStyle(this)
-        .getPropertyValue("--small-screen-sheet-height")
-        .trim() || "40%";
-    if (raw.endsWith("vh")) return Math.round((parseFloat(raw) / 100) * this.clientHeight);
-    if (raw.endsWith("px")) return Math.round(parseFloat(raw));
-    if (raw.endsWith("dvh") || raw.endsWith("svh") || raw.endsWith("lvh"))
-      return Math.round((parseFloat(raw) / 100) * this.clientHeight);
-    const n = parseFloat(raw);
-    return Number.isFinite(n) ? Math.round(n) : Math.round(this.clientHeight * 40 / 100);
-  }
-
-  private getVisibleViewportHeight(): number {
-    if (this.isSmallScreen()) {
-      return Math.max(0, this.clientHeight - this.getSmallScreenSheetHeightPx());
-    }
-    return this.clientHeight;
+  private getVisibleViewportSize(): ExportDimensions {
+    const height = this.isSmallScreen()
+      ? this.renderRoot.querySelector("aside")!.getBoundingClientRect().top - this.getBoundingClientRect().top
+      : this.clientHeight;
+    return { width: this.clientWidth, height: Math.max(0, height) };
   }
 
   private getExportDimensions(): ExportDimensions {
@@ -565,27 +554,18 @@ export class Live2DViewer extends LitElement {
       return { width: 3840, height: 2160 };
     if (this.exportResolution === "custom")
       return {
-        width: Math.max(100, this.customWidth || 1920),
-        height: Math.max(100, this.customHeight || 1080),
+        width: Math.max(100, Math.round(this.customWidth || 1920)),
+        height: Math.max(100, Math.round(this.customHeight || 1080)),
       };
-    if (this.isSmallScreen()) {
-      return { width: this.clientWidth, height: this.getVisibleViewportHeight() };
-    }
-    return { width: this.clientWidth, height: this.clientHeight };
+    const { width, height } = this.getVisibleViewportSize();
+    return { width: Math.max(1, width), height: Math.max(1, Math.round(height)) };
   }
 
-  private getFrameBounds(): FrameBounds {
-    const vw = this.clientWidth,
-      vh = this.isSmallScreen()
-        ? this.getVisibleViewportHeight()
-        : this.clientHeight;
-    if (this.exportResolution === "viewport")
-      return { x: 0, y: 0, width: vw, height: vh };
-
-    return getFramingBounds(
-      { width: vw, height: vh },
-      this.getExportDimensions(),
-    );
+  private getFrameBounds(viewport = this.getVisibleViewportSize()): FrameBounds {
+    const target = this.mediaRecorder && this.app
+      ? this.app.renderer.screen
+      : this.getExportDimensions();
+    return getFramingBounds(viewport, target);
   }
 
   private getModelScaleValue(): number {
@@ -594,63 +574,22 @@ export class Live2DViewer extends LitElement {
     return getModelScale(this.getFrameBounds(), bounds, this.scale);
   }
 
-  private updateFramingOverlay(): void {
-    if (!this.app) return;
-    if (!this.overlayGraphics) {
-      this.overlayGraphics = new Graphics();
-      this.app.stage.addChild(this.overlayGraphics);
-    }
+  private updateFramingOverlay(viewport = this.getVisibleViewportSize()): void {
+    const overlay = this.renderRoot.querySelector<HTMLElement>(".framing-overlay")!;
+    overlay.hidden = !this.currentModel || !this.showFramingPreview ||
+      this.exportResolution === "viewport" || !!this.mediaRecorder;
+    if (overlay.hidden) return;
 
-    this.app.stage.setChildIndex(
-      this.overlayGraphics,
-      this.app.stage.children.length - 1
-    );
-    this.overlayGraphics!.clear();
-
-    if (
-      !this.showFramingPreview ||
-      this.exportResolution === "viewport" ||
-      this.isRecording
-    )
-      return;
-
-    const frame = this.getFrameBounds(),
-      vw = this.clientWidth,
-      vh = this.isSmallScreen() ? this.getVisibleViewportHeight() : this.clientHeight;
-
-    this.overlayGraphics!.fill("rgb(0 0 0 / 0.55)");
-    if (frame.y > 0) this.overlayGraphics!.rect(0, 0, vw, frame.y);
-    if (frame.y + frame.height < vh)
-      this.overlayGraphics!.rect(
-        0,
-        frame.y + frame.height,
-        vw,
-        vh - (frame.y + frame.height)
-      );
-    if (frame.x > 0)
-      this.overlayGraphics!.rect(0, frame.y, frame.x, frame.height);
-    if (frame.x + frame.width < vw)
-      this.overlayGraphics!.rect(
-        frame.x + frame.width,
-        frame.y,
-        vw - (frame.x + frame.width),
-        frame.height
-      );
-    this.overlayGraphics!.fill();
-
-    this.overlayGraphics!.rect(
-      frame.x,
-      frame.y,
-      frame.width,
-      frame.height
-    ).stroke({
-      width: 2,
-      color: 0x10cfcc,
-    });
+    const frame = this.getFrameBounds(viewport);
+    overlay.style.height = `${viewport.height}px`;
+    const opening = overlay.firstElementChild as HTMLElement;
+    opening.style.left = `${frame.x}px`;
+    opening.style.top = `${frame.y}px`;
+    opening.style.width = `${frame.width}px`;
+    opening.style.height = `${frame.height}px`;
   }
 
-  private fitModel(model = this.currentModel): void {
-    if (!model) return;
+  private fitModel(model: InstanceType<typeof Live2DModel>, frame: FrameBounds): void {
     model.scale.set(1);
     const bounds = model.getLocalBounds();
     model.pivot.set(
@@ -658,7 +597,6 @@ export class Live2DViewer extends LitElement {
       bounds.y + bounds.height / 2
     );
 
-    const frame = this.getFrameBounds();
     const scaleRatio = getModelScale(frame, bounds, this.scale);
 
     model.scale.set(scaleRatio);
@@ -668,65 +606,47 @@ export class Live2DViewer extends LitElement {
       scaleRatio,
     );
     model.position.set(position.x, position.y);
-    if (model === this.currentModel) this.updateFramingOverlay();
   }
 
-  private renderModelForExport(exportW: number, exportH: number): void {
-    if (!this.currentModel) return;
-    const frame = this.getFrameBounds();
-    const scaleMultiplier = exportH / frame.height;
+  private renderModelForExport(target: ExportDimensions): void {
+    if (this.currentModel) {
+      this.fitModel(this.currentModel, { x: 0, y: 0, width: target.width, height: target.height });
+    }
+  }
 
-    this.currentModel.scale.set(1);
-    const bounds = this.currentModel.getLocalBounds();
-    this.currentModel.pivot.set(
-      bounds.x + bounds.width / 2,
-      bounds.y + bounds.height / 2
-    );
-
-    const baseScaleRatio = getModelScale(frame, bounds, this.scale);
-    this.currentModel.scale.set(baseScaleRatio * scaleMultiplier);
-    const position = getExportModelPosition(
-      { width: exportW, height: exportH },
-      { x: this.panX, y: this.panY },
-      baseScaleRatio,
-      scaleMultiplier,
-    );
-    this.currentModel.position.set(position.x, position.y);
+  private renderExport(target: ExportDimensions): void {
+    if (!this.app) return;
+    const { renderer } = this.app;
+    renderer.resolution = 1;
+    renderer.resize(target.width, target.height);
+    this.renderModelForExport(target);
+    this.app.render();
   }
 
   async captureScreenshot(): Promise<void> {
     if (this.modelLoad.pending || !this.app || !this.currentModel || this.mediaRecorder) return;
     const target = this.getExportDimensions();
-    const origW = this.clientWidth,
-      origH = this.clientHeight,
-      origRes = this.app.renderer.resolution;
+    const { canvas } = this.app;
+    let capture: Promise<Blob | null>;
+    try {
+      this.renderExport(target);
+      // toBlob snapshots the bitmap before encoding it asynchronously.
+      capture = new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    } finally {
+      this.resizeRenderer();
+      this.app.render();
+    }
 
-    if (this.overlayGraphics) this.overlayGraphics!.visible = false;
-
-    this.app.renderer.resolution = 1;
-    this.app.renderer.resize(target.width, target.height);
-    this.renderModelForExport(target.width, target.height);
-    this.app.render();
-
-    const canvasBlob: Blob = await new Promise((resolve, reject) => {
-      this.app!.canvas.toBlob((blob) => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject();
-        }
-      }, "image/png");
-    })
+    const canvasBlob = await capture;
+    if (!canvasBlob) {
+      this.statusMsg = "Screenshot failed";
+      return;
+    }
 
     const link = document.createElement("a");
     link.download = `live2d-snapshot-${target.width}x${target.height}-${Date.now()}.png`;
     link.href = URL.createObjectURL(canvasBlob);
     link.click();
-
-    this.app.renderer.resolution = origRes;
-    this.app.renderer.resize(origW, origH);
-    if (this.overlayGraphics) this.overlayGraphics!.visible = true;
-    this.fitModel();
 
     this.statusMsg = `Saved screenshot (${target.width}x${target.height})`;
   }
@@ -743,7 +663,7 @@ export class Live2DViewer extends LitElement {
   startRecording(): void {
     if (this.modelLoad.pending || !this.app || !this.currentModel || this.mediaRecorder) return;
 
-    const { canvas, renderer } = this.app;
+    const { canvas } = this.app;
     const mimeType = typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function"
       ? ["video/webm;codecs=vp9", "video/webm"].find(type => MediaRecorder.isTypeSupported(type))
       : undefined;
@@ -754,20 +674,15 @@ export class Live2DViewer extends LitElement {
 
     const target = this.getExportDimensions();
     const chunks: Blob[] = [];
-    if (this.overlayGraphics) this.overlayGraphics.visible = false;
-    renderer.resolution = 1;
-    renderer.resize(target.width, target.height);
-    this.renderModelForExport(target.width, target.height);
-
     let stream: MediaStream | undefined;
     let recorder: MediaRecorder;
     try {
+      this.renderExport(target);
       stream = canvas.captureStream(60);
       recorder = new MediaRecorder(stream, { mimeType });
       recorder.start();
     } catch {
       stream?.getTracks().forEach(track => track.stop());
-      if (this.overlayGraphics) this.overlayGraphics.visible = true;
       this.resizeRenderer();
       this.statusMsg = "Video recording is unavailable";
       return;
@@ -780,7 +695,6 @@ export class Live2DViewer extends LitElement {
       recorder.stream.getTracks().forEach(track => track.stop());
       this.mediaRecorder = null;
       this.isRecording = false;
-      if (this.overlayGraphics) this.overlayGraphics.visible = true;
       this.resizeRenderer();
 
       const blob = new Blob(chunks, { type: mimeType });
@@ -891,10 +805,10 @@ export class Live2DViewer extends LitElement {
       if (signal.aborted) return;
 
       const previousModel = this.currentModel;
-      this.fitModel(candidate);
+      this.fitModel(candidate, this.getFrameBounds());
       app.stage.addChild(candidate);
-      this.updateFramingOverlay();
       this.currentModel = candidate;
+      this.updateFramingOverlay();
       candidate = null;
       this.currentModelJson = json;
       this.modelVariants = variants;
@@ -956,19 +870,21 @@ export class Live2DViewer extends LitElement {
 
   private resizeRenderer(): void {
     if (!this.app) return;
+    const { canvas, renderer } = this.app;
+    const viewport = this.getVisibleViewportSize();
+    this.updateFramingOverlay(viewport);
     if (this.mediaRecorder) {
-      const canvas = this.app.canvas;
-      const visibleHeight = this.isSmallScreen()
-        ? this.renderRoot.querySelector("aside")!.getBoundingClientRect().top - this.getBoundingClientRect().top
-        : this.clientHeight;
-      const scale = Math.max(0, Math.min(this.clientWidth / canvas.width, visibleHeight / canvas.height));
-      canvas.style.width = `${canvas.width * scale}px`;
-      canvas.style.height = `${canvas.height * scale}px`;
+      const frame = this.getFrameBounds(viewport);
+      canvas.style.translate = `${frame.x}px ${frame.y}px`;
+      canvas.style.scale = String(frame.width / renderer.screen.width);
       return;
     }
-    this.app.renderer.resolution = this.getResolutionValue();
-    this.app.renderer.resize(this.clientWidth, this.clientHeight);
-    this.fitModel();
+
+    canvas.style.removeProperty("translate");
+    canvas.style.removeProperty("scale");
+    renderer.resolution = this.getResolutionValue();
+    renderer.resize(this.clientWidth, this.clientHeight);
+    this.updateView();
   }
 
   private setupDragAndDrop(): void {
@@ -1284,7 +1200,9 @@ export class Live2DViewer extends LitElement {
   override render() {
     const loading = this.modelLoad.pending;
     return html`
-      <section id="viewport" part="viewport" data-testid="viewport" ?inert=${loading} autofocus tabindex="0"></section>
+      <section id="viewport" part="viewport" data-testid="viewport" ?inert=${loading} autofocus tabindex="0">
+        <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
+      </section>
 
       ${loading ? html`
         <div class="model-load-overlay">
@@ -1410,7 +1328,6 @@ export class Live2DViewer extends LitElement {
               selected-value=${this.exportResolution}
               @change=${(e: CustomEvent<ButtonGroupChangeDetail>) => {
                 this.exportResolution = e.detail.value;
-                this.fitModel();
               }}
             >
               <stellar-button value="viewport">${msg('Viewport', { desc: 'Export resolution dropdown option' })}</stellar-button>
@@ -1431,7 +1348,6 @@ export class Live2DViewer extends LitElement {
               @input=${(e: Event) => {
                 this.customWidth =
                   Number.parseInt((e.target as HTMLInputElement).value, 10) || 1920;
-                this.fitModel();
               }}
             >
               <span aria-hidden="true" slot="start" style="height: 24px">${unsafeHTML(MoveHorizontal)}</span>
@@ -1445,7 +1361,6 @@ export class Live2DViewer extends LitElement {
               @input=${(e: Event) => {
                 this.customHeight =
                   Number.parseInt((e.target as HTMLInputElement).value, 10) || 1080;
-                this.fitModel();
               }}
             >
               <span aria-hidden="true" slot="start" style="height: 24px">${unsafeHTML(MoveVertical)}</span>
@@ -1467,7 +1382,6 @@ export class Live2DViewer extends LitElement {
       .value=${this.panX.toString()}
       @input=${(e: Event) => {
         this.panX = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
-        this.fitModel();
       }}
     >
       <span slot="start" aria-hidden="true">X</span>
@@ -1479,7 +1393,6 @@ export class Live2DViewer extends LitElement {
       .value=${this.panY.toString()}
       @input=${(e: Event) => {
         this.panY = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
-        this.fitModel();
       }}
     >
       <span slot="start" aria-hidden="true">Y</span>
@@ -1493,7 +1406,6 @@ export class Live2DViewer extends LitElement {
       .value=${this.scale.toString()}
       @input=${(e: Event) => {
         this.scale = Number.parseFloat((e.target as HTMLInputElement).value) || 0.9;
-        this.fitModel();
       }}
     >
       <!-- TODO: hack -->
@@ -1540,7 +1452,6 @@ export class Live2DViewer extends LitElement {
         .checked=${this.showFramingPreview}
         @change=${(e: Event) => {
         this.showFramingPreview = (e.target as HTMLInputElement).checked;
-        this.updateFramingOverlay();
       }}
       />
     </div>
