@@ -72,6 +72,54 @@ test.describe('Viewport interactions', () => {
     expect(Math.abs(after.y - before.y)).toBeLessThan(2);
   });
 
+  test('keeps shortcuts scoped to the focused compact viewer', async ({ page }) => {
+    await loadFixture(page);
+    const viewer = page.getByTestId('viewer');
+    await viewer.evaluate((el: Live2DViewer) => {
+      el.style.width = '380px';
+      let imports = 0;
+      el.shadowRoot!.querySelector('#zipInput')!.addEventListener('click', event => {
+        event.preventDefault();
+        el.dataset.imports = String(++imports);
+      });
+      const outside = document.createElement('button');
+      outside.textContent = 'Outside viewer';
+      el.after(outside);
+    });
+
+    const record = viewer.locator('.small-screen-actions [data-testid="record-action"]');
+    const hint = record.locator('kbd');
+    await expect(record).toBeVisible();
+    await expect(hint).toHaveText('R');
+
+    await page.getByRole('button', { name: 'Outside viewer' }).focus();
+    await page.keyboard.press('i');
+    await expect(viewer).not.toHaveAttribute('data-imports', /.+/);
+
+    const viewport = viewer.getByTestId('viewport');
+    await viewport.focus();
+    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+      await expect(hint).toBeVisible();
+    } else {
+      await expect(hint).toBeHidden();
+    }
+    await page.keyboard.press('Control+i');
+    await expect(viewer).not.toHaveAttribute('data-imports', /.+/);
+    await page.keyboard.press('Shift+i');
+    await expect(viewer).toHaveAttribute('data-imports', '1');
+
+    await viewer.evaluate(el => {
+      const input = document.createElement('input');
+      input.setAttribute('aria-label', 'Shortcut test input');
+      el.shadowRoot!.append(input);
+    });
+    const input = viewer.getByRole('textbox', { name: 'Shortcut test input' });
+    await input.focus();
+    await page.keyboard.press('i');
+    await expect(input).toHaveValue('i');
+    await expect(viewer).toHaveAttribute('data-imports', '1');
+  });
+
   test('keyboard pan and zoom', async ({ page }) => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');

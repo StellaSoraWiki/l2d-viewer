@@ -81,5 +81,14 @@
 'layers-reset-cancel': `取消`,
 'layers-reset-heading': `重置图层？`,
 'layers-reset-label': `重置图层`,
+'s236ae937cbcd6a39': `放大`,
+'s4c2d0cfb7b2ad46f': `点击`,
+'s507c76c1ae495405': `向左平移`,
+'s78bd3b43bc2cb129': `向上平移`,
+'s8af61807443f32a4': `操作`,
+'sa63f747f2ccbc530': `向下平移`,
+'sc65ea2cf2f21a13a': `缩小`,
+'sf141fba79169339e': `向右平移`,
+'sffe658769ef2043a': `切换录制`,
     };
   

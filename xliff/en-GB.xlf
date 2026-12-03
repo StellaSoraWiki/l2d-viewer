@@ -313,6 +313,51 @@
   <source>Cancel</source>
   <target>Cancel</target>
 </trans-unit>
+<trans-unit id="sffe658769ef2043a">
+  <source>Toggle recording</source>
+</trans-unit>
+<trans-unit id="s78bd3b43bc2cb129">
+  <source>Pan up</source>
+</trans-unit>
+<trans-unit id="s507c76c1ae495405">
+  <source>Pan left</source>
+</trans-unit>
+<trans-unit id="sa63f747f2ccbc530">
+  <source>Pan down</source>
+</trans-unit>
+<trans-unit id="sf141fba79169339e">
+  <source>Pan right</source>
+</trans-unit>
+<trans-unit id="sc65ea2cf2f21a13a">
+  <source>Zoom out</source>
+</trans-unit>
+<trans-unit id="s236ae937cbcd6a39">
+  <source>Zoom in</source>
+</trans-unit>
+<trans-unit id="sf993c3199fefcb9c">
+  <source>Alt</source>
+  <note from="lit-localize">Alt keycap</note>
+</trans-unit>
+<trans-unit id="s0c151719aac0996b">
+  <source>Cmd</source>
+  <note from="lit-localize">Command keycap</note>
+</trans-unit>
+<trans-unit id="s6fb3409caa74b0a4">
+  <source>Ctrl</source>
+  <note from="lit-localize">Control keycap</note>
+</trans-unit>
+<trans-unit id="s4c2d0cfb7b2ad46f">
+  <source>Click</source>
+  <note from="lit-localize">Pointer gesture keycap</note>
+</trans-unit>
+<trans-unit id="se93a3eaf86201ae7">
+  <source>Shift</source>
+  <note from="lit-localize">Shift keycap</note>
+</trans-unit>
+<trans-unit id="s8af61807443f32a4">
+  <source>Actions</source>
+  <note from="lit-localize">Shortcut group label</note>
+</trans-unit>
 </body>
 </file>
 </xliff>
