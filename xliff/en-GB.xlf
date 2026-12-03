@@ -183,6 +183,18 @@
   <source>Duration</source>
   <target>Duration</target>
 </trans-unit>
+<trans-unit id="layers-heading">
+  <source>Layers</source>
+  <target>Layers</target>
+</trans-unit>
+<trans-unit id="layer-opacity">
+  <source>Opacity percent for <x id="0" equiv-text="${layer.name}"/></source>
+  <target>Opacity percent for <x id="0" equiv-text="${layer.name}"/></target>
+</trans-unit>
+<trans-unit id="layer-visibility">
+  <source>Visibility for <x id="0" equiv-text="${layer.name}"/></source>
+  <target>Visibility for <x id="0" equiv-text="${layer.name}"/></target>
+</trans-unit>
 </body>
 </file>
 </xliff>

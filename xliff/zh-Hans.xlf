@@ -214,6 +214,18 @@
   <source>Duration</source>
   <target>时长</target>
 </trans-unit>
+<trans-unit id="layers-heading">
+  <source>Layers</source>
+  <target>图层</target>
+</trans-unit>
+<trans-unit id="layer-opacity">
+  <source>Opacity percent for <x id="0" equiv-text="${layer.name}"/></source>
+  <target><x id="0" equiv-text="${layer.name}"/>的不透明度（百分比）</target>
+</trans-unit>
+<trans-unit id="layer-visibility">
+  <source>Visibility for <x id="0" equiv-text="${layer.name}"/></source>
+  <target><x id="0" equiv-text="${layer.name}"/>的可见性</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

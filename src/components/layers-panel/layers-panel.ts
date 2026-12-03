@@ -1,0 +1,169 @@
+import { localized, msg, str } from "@lit/localize";
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { Blend, Eye, EyeClosed } from "lucide-static";
+
+import type { LayerChange, ModelLayer } from "../../model/layers-controller.js";
+import type { StellarField } from "../field/field.js";
+import "../field/field.js";
+import "../icon-button/icon-button.js";
+import "../list-item/list-item.js";
+import "../list/list.js";
+
+export type LayerChangeEvent = CustomEvent<LayerChange>;
+
+@localized()
+@customElement("stellar-layers-panel")
+export class StellarLayersPanel extends LitElement {
+  @property({ attribute: false }) layers: readonly ModelLayer[] = [];
+
+  static override styles = css`
+    :host {
+      display: block;
+    }
+
+    section {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    h2 {
+      margin: 0;
+      font: inherit;
+      font-weight: 500;
+    }
+
+    stellar-list-item[data-hidden-layer] {
+      opacity: 0.5;
+    }
+
+    stellar-field {
+      font-variant-numeric: tabular-nums;
+    }
+
+    stellar-field::part(field) {
+      min-block-size: var(--stellar-min-dense-touch-target);
+      background: transparent;
+      gap: 0;
+    }
+
+    stellar-field:focus-within::part(field) {
+      background: var(--stellar-inset);
+    }
+
+    stellar-field::part(input) {
+      min-block-size: var(--stellar-min-dense-touch-target);
+      inline-size: 3ch;
+      text-align: end;
+      padding: 0;
+      appearance: textfield;
+    }
+
+    stellar-field::part(input)::-webkit-inner-spin-button,
+    stellar-field::part(input)::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+
+    stellar-icon-button::part(button) {
+      inline-size: var(--stellar-min-dense-touch-target);
+      block-size: var(--stellar-min-dense-touch-target);
+      padding: 0;
+    }
+
+    .icon {
+      display: inline-flex;
+      flex: none;
+    }
+
+    .opacity-icon {
+      margin-inline-end: 4px;
+    }
+
+    svg {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+  `;
+
+  override render() {
+    if (this.layers.length === 0) return nothing;
+
+    return html`
+      <section aria-labelledby="layers-heading">
+        <h2 id="layers-heading" part="heading">${msg("Layers", { id: "layers-heading" })}</h2>
+        <stellar-list role="list" part="list">
+          ${repeat(this.layers, layer => layer.id, layer => this.renderLayer(layer))}
+        </stellar-list>
+      </section>
+    `;
+  }
+
+  private renderLayer(layer: ModelLayer) {
+    return html`
+      <stellar-list-item
+        role="listitem"
+        .label=${layer.name}
+        title=${layer.name}
+        ?data-hidden-layer=${!layer.visible}
+      >
+        <stellar-field
+          slot="end"
+          type="number"
+          min="0"
+          max="100"
+          step="1"
+          inputmode="numeric"
+          aria-label=${msg(str`Opacity percent for ${layer.name}`, { id: "layer-opacity" })}
+          .value=${String(Math.round(layer.opacity * 100))}
+          @change=${(event: Event) => this.commitOpacity(event, layer)}
+          @keydown=${this.handleOpacityKeydown}
+        >
+          <span slot="start" class="icon opacity-icon" aria-hidden="true">${unsafeHTML(Blend)}</span>
+          <span slot="end" aria-hidden="true">%</span>
+        </stellar-field>
+        <stellar-icon-button
+          slot="end"
+          variant="text"
+          .pressed=${layer.visible}
+          aria-label=${msg(str`Visibility for ${layer.name}`, { id: "layer-visibility" })}
+          @click=${() => this.changeLayer({ id: layer.id, visible: !layer.visible })}
+        >
+          <span class="icon" aria-hidden="true">${unsafeHTML(layer.visible ? Eye : EyeClosed)}</span>
+        </stellar-icon-button>
+      </stellar-list-item>
+    `;
+  }
+
+  private commitOpacity(event: Event, layer: ModelLayer): void {
+    const field = event.currentTarget as StellarField;
+    const value = field.value.trim() ? Number(field.value) : NaN;
+    if (!Number.isFinite(value)) {
+      field.value = String(Math.round(layer.opacity * 100));
+      return;
+    }
+    const percent = Math.min(100, Math.max(0, Math.round(value)));
+    field.value = String(percent);
+    this.changeLayer({ id: layer.id, opacity: percent / 100 });
+  }
+
+  private handleOpacityKeydown(event: KeyboardEvent): void {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      (event.currentTarget as StellarField).blur();
+    }
+  }
+
+  private changeLayer(detail: LayerChange): void {
+    this.dispatchEvent(new CustomEvent<LayerChange>("layer-change", { detail, bubbles: true, composed: true }));
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "stellar-layers-panel": StellarLayersPanel;
+  }
+}

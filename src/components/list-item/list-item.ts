@@ -13,7 +13,6 @@ export class StellarListItem extends LitElement {
     css`
       :host {
         display: block;
-        min-block-size: var(--stellar-min-touch-target);
         color: var(--stellar-foreground);
       }
 
@@ -21,21 +20,24 @@ export class StellarListItem extends LitElement {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        min-block-size: var(--stellar-min-touch-target);
+        min-block-size: var(--stellar-min-dense-touch-target);
         inline-size: 100%;
-        border-block-end: 1px solid var(--stellar-surface);
+        box-shadow: inset 0 -1px var(--stellar-surface);
       }
 
       .start {
         display: flex;
-        align-items: center;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
         flex: 1 1 auto;
         min-inline-size: 0;
         padding-inline: 8px;
+        gap: 2px;
       }
 
       .label {
-        min-inline-size: 0;
+        max-inline-size: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

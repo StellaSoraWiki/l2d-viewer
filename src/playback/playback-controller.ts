@@ -66,8 +66,14 @@ export class PlaybackController {
   seek(time: number): void {
     if (!this.motion || !Number.isFinite(time)) return;
     this.currentTime = Math.min(this.motion.duration, Math.max(0, time));
-    this.motion.sample(this.currentTime, 0);
+    this.resample();
     this.publish();
+  }
+
+  resample(): boolean {
+    if (!this.motion) return false;
+    this.motion.sample(this.currentTime, 0);
+    return true;
   }
 
   advance(deltaMs: number, loop: boolean): void {

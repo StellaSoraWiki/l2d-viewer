@@ -45,6 +45,9 @@ export class StellarIconButton extends LitElement {
   @property({ type: Boolean, reflect: true })
   selected = false;
 
+  @property({ attribute: false })
+  pressed?: boolean;
+
   @property({ attribute: "aria-label" })
   ariaLabel = "";
 
@@ -161,7 +164,7 @@ export class StellarIconButton extends LitElement {
         aria-label=${accessibleLabel || nothing}
         aria-labelledby=${hasLabelReference ? this.ariaLabelledBy.trim() : nothing}
         aria-describedby=${this.ariaDescribedBy.trim() || nothing}
-        aria-pressed=${this.selected ? "true" : "false"}
+        aria-pressed=${String(this.pressed ?? this.selected)}
         title=${this.title || nothing}
       >
         <slot></slot>
