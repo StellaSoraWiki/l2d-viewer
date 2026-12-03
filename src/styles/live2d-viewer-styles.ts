@@ -11,7 +11,7 @@ export const live2DViewerStyles = css`
     height: 100%;
     user-select: none;
     contain: content;
-    container-type: inline-size;
+    container-type: size;
 
     --bg-color: var(--stellar-base);
     --fg-color: var(--stellar-foreground);
@@ -20,7 +20,7 @@ export const live2DViewerStyles = css`
     --primary-fg-color: var(--stellar-on-primary);
     --secondary-color: var(--stellar-secondary);
     --secondary-fg-color: var(--stellar-on-secondary);
-    --small-screen-sheet-height: clamp(40%, 150px, 600px);
+    --small-screen-sheet-height: clamp(40cqh, 150px, 600px);
     --space: 4px;
     --hover-mix: var(--stellar-hover-mix);
     --active-mix: var(--stellar-active-mix);
@@ -296,18 +296,24 @@ export const live2DViewerStyles = css`
   }
 
   aside {
+    --controls-max-height: calc(100cqh - var(--space) * 8);
+    --controls-visible-height: var(--controls-max-height);
     top: 0;
     left: 0;
     width: 24rem;
     min-width: 14rem;
     resize: horizontal;
     max-width: calc(100% - calc(var(--space) * 8));
-    max-height: calc(100% - calc(var(--space) * 8));
+    max-height: var(--controls-max-height);
     padding: var(--space);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: var(--space);
+  }
+
+  stellar-layers-panel {
+    --layers-max-height: calc(var(--controls-visible-height) * 0.9);
   }
 
   #status {
@@ -417,6 +423,7 @@ export const live2DViewerStyles = css`
     }
 
     aside {
+    --controls-visible-height: min(var(--small-screen-sheet-height), var(--controls-max-height));
     inset: 0;
     top: auto;
     resize: none;
