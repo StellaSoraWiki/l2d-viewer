@@ -1,0 +1,46 @@
+name: Surge PR preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surge-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  PREVIEW_DOMAIN: pr-${{ github.event.pull_request.number }}--l2d-viewer.surge.sh
+
+jobs:
+  deploy:
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          cache: true
+      - name: Build preview
+        run: pnpm run build:pages --base /
+      - name: Publish to Surge
+        working-directory: ${{ runner.temp }}
+        env:
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+        run: |
+          npm exec --yes --package=surge@0.58.1 -- surge "$GITHUB_WORKSPACE/dist-pages" "$PREVIEW_DOMAIN"
+          printf 'Preview: https://%s\n' "$PREVIEW_DOMAIN" >> "$GITHUB_STEP_SUMMARY"
+
+  teardown:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove Surge preview
+        env:
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+        run: npm exec --yes --package=surge@0.58.1 -- surge "$PREVIEW_DOMAIN" teardown
