@@ -44,3 +44,40 @@ jobs:
         env:
           SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
         run: npm exec --yes --package=surge@0.58.1 -- surge "$PREVIEW_DOMAIN" teardown
+
+  comment:
+    needs: [deploy, teardown]
+    if: ${{ !cancelled() && (needs.deploy.result == 'success' || needs.teardown.result == 'success') }}
+    permissions:
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update preview comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+        run: |
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          marker='<!-- surge-pr-preview -->'
+          comment_id=$(gh api --paginate "$comments" --jq '
+            .[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- surge-pr-preview -->"))) | .id
+          ')
+
+          if [[ "$PR_ACTION" != closed ]]; then
+            message="Preview and test this PR at <https://$PREVIEW_DOMAIN>."
+          elif [[ -z "$comment_id" ]]; then
+            exit 0
+          elif [[ "$PR_MERGED" == true ]]; then
+            message="This PR was merged. Its preview has been removed."
+          else
+            message="This PR was closed. Its preview has been removed."
+          fi
+
+          printf -v body '%s\n\n%s' "$message" "$marker"
+          if [[ -n "$comment_id" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body" --silent
+          else
+            gh api --method POST "$comments" -f body="$body" --silent
+          fi
