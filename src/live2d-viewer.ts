@@ -928,12 +928,11 @@ export class Live2DViewer extends LitElement {
       }
       this.expressions = expressions;
       if (previousModel) destroyModel(previousModel);
-      if (restoring) {
-        if (motions.some(motion => motion.value === restoredMotion)) {
-          void this.playMotion(group, restoredMotion);
-        }
-        this.playExpression();
-      }
+      const motionToPlay = restoring && motions.some(motion => motion.value === restoredMotion)
+        ? restoredMotion
+        : motions[0]?.value;
+      if (motionToPlay !== undefined) void this.playMotion(group, motionToPlay);
+      if (restoring) this.playExpression();
       this.statusMsg = `Loaded model successfully!`;
     } catch (err: any) {
       if (signal.aborted || err?.name === "AbortError") return;
@@ -1401,6 +1400,8 @@ export class Live2DViewer extends LitElement {
           }
           this.selectedGroup = g;
           this.updateMotionList();
+          const motion = this.motions[0];
+          if (motion) void this.playMotion(g, motion.value);
         }
       )}
           </div>
