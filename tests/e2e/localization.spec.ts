@@ -17,15 +17,15 @@ test("localizes controls and keeps them within a compact viewer", async ({ page 
 
   const locales = [
     { preferences: ["en-GB"], lang: "en-GB", importLabel: "Import" },
-    { preferences: ["zh-CN"], lang: "zh-Hans", importLabel: "导入" },
-    { preferences: ["ko-KR"], lang: "ko", importLabel: "가져오기" },
-    { preferences: ["ja-JP"], lang: "ja", importLabel: "インポート" },
-    { preferences: ["th-TH"], lang: "th", importLabel: "นำเข้า" },
-    { preferences: ["vi-VN"], lang: "vi", importLabel: "Nhập" },
-    { preferences: ["de-DE", "fil-PH"], lang: "fil", importLabel: "I-import" },
-    { preferences: ["en-US", "en-GB"], lang: "en", importLabel: "Import" },
-    { preferences: ["ja-JP"], lang: "ja", importLabel: "インポート" },
-    { preferences: ["de-DE"], lang: "en", importLabel: "Import" },
+    { preferences: ["zh-CN"], lang: "zh-CN", importLabel: "导入" },
+    { preferences: ["ko-KR"], lang: "ko-KR", importLabel: "가져오기" },
+    { preferences: ["ja-JP"], lang: "ja-JP", importLabel: "インポート" },
+    { preferences: ["th-TH"], lang: "th-TH", importLabel: "นำเข้า" },
+    { preferences: ["vi-VN"], lang: "vi-VN", importLabel: "Nhập" },
+    { preferences: ["de-DE", "fil-PH"], lang: "fil-PH", importLabel: "I-import" },
+    { preferences: ["en-US", "en-GB"], lang: "en-US", importLabel: "Import" },
+    { preferences: ["ja-JP"], lang: "ja-JP", importLabel: "インポート" },
+    { preferences: ["de-DE"], lang: "en-US", importLabel: "Import" },
   ];
 
   for (const { preferences, lang, importLabel } of locales) {
@@ -46,7 +46,7 @@ test("shows localized ZIP feedback when a model is missing", async ({ page }) =>
     Object.defineProperty(navigator, "languages", { configurable: true, value: ["vi-VN"] });
   });
   const viewer = await gotoViewer(page);
-  await expect(viewer).toHaveAttribute("lang", "vi");
+  await expect(viewer).toHaveAttribute("lang", "vi-VN");
   await viewer.evaluate(element => { element.style.width = "280px"; });
   await page.getByTestId("zip-input").setInputFiles({
     name: "empty.zip",
