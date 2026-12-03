@@ -12,6 +12,82 @@ test.describe('Core logic', () => {
     await loadFixture(page);
   });
 
+  test('resumes a pending load after reconnect', async ({ page }) => {
+    const viewer = await gotoViewer(page);
+    let requests = 0;
+    const firstRequest = Promise.withResolvers<void>();
+    await page.route('**/reconnect.zip', async route => {
+      if (++requests === 1) {
+        await firstRequest.promise;
+        await route.abort().catch(() => {});
+        return;
+      }
+      await route.fulfill({ path: fixturePath });
+    });
+
+    try {
+      await viewer.evaluate((el: Live2DViewer) => { el.archivePath = './reconnect.zip'; });
+      await expect.poll(() => requests).toBe(1);
+      await viewer.evaluate(el => {
+        const parent = el.parentElement!;
+        el.remove();
+        parent.append(el);
+      });
+      await expect(page.getByTestId('status')).toContainText(/Loaded/, { timeout: 15000 });
+      expect(requests).toBe(2);
+    } finally {
+      firstRequest.resolve();
+    }
+  });
+
+  test('stops recording during a load', async ({ page }) => {
+    await loadFixture(page);
+    const viewer = page.getByTestId('viewer');
+    const release = Promise.withResolvers<void>();
+    await page.route('**/recording.zip', async route => {
+      await release.promise;
+      await route.fulfill({ path: fixturePath }).catch(() => {});
+    });
+
+    try {
+      await viewer.evaluate((el: Live2DViewer) => {
+        el.startRecording();
+        el.archivePath = './recording.zip';
+      });
+      await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.isRecording)).toBe(true);
+      await expect(page.getByRole('progressbar')).toBeVisible();
+      const stop = viewer.getByTestId('record-action').filter({ visible: true }).locator('button');
+      await expect(stop).toBeEnabled();
+      await stop.click();
+      await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.isRecording)).toBe(false);
+      await expect(stop).toBeDisabled();
+    } finally {
+      release.resolve();
+    }
+    await expect(page.getByTestId('status')).toContainText(/Loaded/, { timeout: 15000 });
+  });
+
+  test('releases archive textures after disconnect', async ({ page }) => {
+    await loadFixture(page);
+    const viewer = page.getByTestId('viewer');
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const detached = await viewer.evaluateHandle(el => {
+        const model = Reflect.get(el, 'currentModel') as import('untitled-pixi-live2d-engine').Live2DModel;
+        const textures = model.textures.map(texture => ({ texture, source: texture.source }));
+        const parent = el.parentElement!;
+        el.remove();
+        return { el, parent, textures };
+      });
+      await expect.poll(() => detached.evaluate(({ textures }) =>
+        textures.length > 0 && textures.every(({ texture, source }) => texture.destroyed && source.destroyed)
+      )).toBe(true);
+      await detached.evaluate(({ el, parent }) => parent.append(el));
+      await detached.dispose();
+      await expect(page.getByTestId('status')).toContainText(/Loaded/, { timeout: 15000 });
+      await expect.poll(() => viewer.evaluate(el => Boolean(Reflect.get(el, 'currentModel')))).toBe(true);
+    }
+  });
+
   test('import file via drag-and-drop', async ({ page }) => {
     await gotoViewer(page);
     const b64 = fs.readFileSync(fixturePath).toString('base64');

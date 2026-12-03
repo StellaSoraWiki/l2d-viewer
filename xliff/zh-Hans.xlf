@@ -185,6 +185,11 @@
 <trans-unit id="s47f406f743ac9d21">
   <source>Custom background color</source>
   <target>自定义背景颜色</target>
+</trans-unit>
+<trans-unit id="seeeca1734cdbf6ca">
+  <source>Loading model</source>
+  <target>正在加载模型</target>
+</trans-unit>
 <trans-unit id="s0a7c62ee0774fa7a">
   <source>Stop playback</source>
   <target>停止播放</target>

@@ -9,13 +9,13 @@
     /* eslint-disable @typescript-eslint/no-explicit-any */
 
     export const templates = {
-      's47f406f743ac9d21': `Custom background colour`,
       's0a7c62ee0774fa7a': `Stop playback`,
-'s6631687eb24a48e4': `Start playback`,
-'s55cedcec0891f9f0': `Loop playback`,
-'sd4755728c441b538': `Elapsed time`,
 's51b3d035313a9c16': `Seek playback`,
+'s55cedcec0891f9f0': `Loop playback`,
+'s6631687eb24a48e4': `Start playback`,
 's92921878e886e36d': `Duration`,
+'sd4755728c441b538': `Elapsed time`,
+'seeeca1734cdbf6ca': `Loading model`,
 's49cbb899f39d446c': `None available`,
 's5efd695469fdfbc7': `Drop ZIP file`,
 's3914cb410fca44d4': `Import`,
@@ -34,6 +34,7 @@
 'secf3d3a7c1693e2d': `Blue`,
 'scf00d78fd5953f1c': `Green`,
 'background-custom': `Custom`,
+'s47f406f743ac9d21': `Custom background colour`,
 's0fae70085395a77b': `Export resolution`,
 'safebfdf2495fa963': `Viewport`,
 'sf0cab2483f66aa2e': `Custom`,
@@ -57,4 +58,4 @@
 'see3ba305d75e09c9': `Framing guide`,
 'sdaa6b536b76a65f5': `Mouse tracking`,
     };
-  
+
