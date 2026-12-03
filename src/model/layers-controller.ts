@@ -62,6 +62,17 @@ export class LayersController {
     return [...this.layers.values()];
   }
 
+  reset(): boolean {
+    if (this.overrides.size === 0) return false;
+    for (const [id, layer] of this.layers) {
+      if (layer.opacity !== 1 || !layer.visible) {
+        this.layers.set(id, { ...layer, opacity: 1, visible: true });
+      }
+    }
+    this.overrides.clear();
+    return true;
+  }
+
   apply(change: LayerChange): boolean {
     const layer = this.layers.get(change.id);
     if (!layer) return false;

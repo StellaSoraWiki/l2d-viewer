@@ -14,7 +14,7 @@ test("keeps the Layers heading and slotted actions aligned in a narrow embed", a
   const header = panel.locator("stellar-panel-header");
   const heading = header.getByRole("heading", { name: "Layers" });
   await expect(heading).toBeVisible();
-  await expect(header.getByRole("button")).toHaveCount(0);
+  await expect(header.getByRole("button", { name: "Reset layers" })).toBeVisible();
 
   await panel.evaluate(el => {
     const action = document.createElement("button");
@@ -31,6 +31,64 @@ test("keeps the Layers heading and slotted actions aligned in a narrow embed", a
   expect(headingBox.x + headingBox.width).toBeLessThan(actionBox.x);
   expect(actionBox.x + actionBox.width).toBeCloseTo(headerBox.x + headerBox.width, 0);
   expect(actionBox.y + actionBox.height / 2).toBeCloseTo(headingBox.y + headingBox.height / 2, 0);
+});
+
+test("confirms a layer reset and restores focus in a compact embed", async ({ page }) => {
+  await page.route("**/compact-embed", route => route.fulfill({
+    contentType: "text/html",
+    body: '<iframe title="Compact viewer" src="/" width="290" height="240"></iframe>',
+  }));
+  await page.goto("/compact-embed");
+
+  const embed = page.frameLocator('iframe[title="Compact viewer"]');
+  await embed.getByTestId("zip-input").setInputFiles(fixturePath);
+  await expect(embed.getByTestId("status")).toContainText(/Loaded/, { timeout: 15000 });
+  await embed.getByRole("button", { name: "Stop playback" }).click();
+
+  const panel = embed.locator("stellar-layers-panel");
+  const fields = panel.getByRole("spinbutton");
+  const visibility = panel.getByRole("button", { name: /^Visibility for / });
+  const trigger = panel.getByRole("button", { name: "Reset layers", exact: true });
+  const dialog = panel.getByRole("dialog", { name: "Reset layers?" });
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  const confirm = dialog.getByRole("button", { name: "Reset", exact: true });
+
+  await fields.first().fill("35");
+  await fields.first().press("Enter");
+  await visibility.first().click();
+  await fields.nth(1).fill("60");
+  await fields.nth(1).press("Enter");
+
+  await trigger.click();
+  await expect(cancel).toBeFocused();
+  const bounds = await dialog.evaluate(el => {
+    const { top, right, bottom, left } = el.getBoundingClientRect();
+    return { top, right, bottom, left, width: window.innerWidth, height: window.innerHeight };
+  });
+  expect(bounds.left).toBeGreaterThanOrEqual(0);
+  expect(bounds.top).toBeGreaterThanOrEqual(0);
+  expect(bounds.right).toBeLessThanOrEqual(bounds.width);
+  expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(fields.first()).toHaveValue("35");
+  await expect(visibility.first()).toHaveAttribute("aria-pressed", "false");
+
+  await trigger.press("Enter");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(fields.nth(1)).toHaveValue("60");
+
+  await trigger.click();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(fields.first()).toHaveValue("100");
+  await expect(fields.nth(1)).toHaveValue("100");
+  await expect(panel.locator("[data-hidden-layer]")).toHaveCount(0);
 });
 
 test("edits the opacity and visibility of a paused Cubism layer", async ({ page }) => {

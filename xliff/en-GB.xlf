@@ -301,6 +301,18 @@
   <source>Source code</source>
   <target>Source code</target>
 </trans-unit>
+<trans-unit id="layers-reset-label">
+  <source>Reset layers</source>
+  <target>Reset layers</target>
+</trans-unit>
+<trans-unit id="layers-reset-heading">
+  <source>Reset layers?</source>
+  <target>Reset layers?</target>
+</trans-unit>
+<trans-unit id="layers-reset-cancel">
+  <source>Cancel</source>
+  <target>Cancel</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

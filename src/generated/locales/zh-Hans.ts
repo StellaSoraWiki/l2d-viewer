@@ -78,5 +78,8 @@
 'sf0cab2483f66aa2e': `自定义`,
 'sf63f420c2f01d37b': `无法保存屏幕截图`,
 'sfebb69bee8b5102d': `源代码`,
+'layers-reset-cancel': `取消`,
+'layers-reset-heading': `重置图层？`,
+'layers-reset-label': `重置图层`,
     };
   

@@ -1,11 +1,13 @@
 import { localized, msg, str } from "@lit/localize";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { Blend, Eye, EyeClosed } from "lucide-static";
+import { Blend, Eye, EyeClosed, RotateCcw } from "lucide-static";
 
 import type { LayerChange, ModelLayer } from "../../model/layers-controller.js";
+import type { StellarConfirmationDialog } from "../confirmation-dialog/confirmation-dialog.js";
+import "../confirmation-dialog/confirmation-dialog.js";
 import type { StellarField } from "../field/field.js";
 import "../field/field.js";
 import "../icon-button/icon-button.js";
@@ -19,6 +21,7 @@ export type LayerChangeEvent = CustomEvent<LayerChange>;
 @customElement("stellar-layers-panel")
 export class StellarLayersPanel extends LitElement {
   @property({ attribute: false }) layers: readonly ModelLayer[] = [];
+  @query("stellar-confirmation-dialog") private resetDialog!: StellarConfirmationDialog;
 
   static override styles = css`
     :host {
@@ -115,13 +118,35 @@ export class StellarLayersPanel extends LitElement {
       <section aria-labelledby="layers-heading">
         <stellar-panel-header exportparts="header, actions">
           <h2 id="layers-heading" part="heading">${msg("Layers", { id: "layers-heading" })}</h2>
+          <stellar-icon-button
+            slot="actions"
+            variant="text"
+            title=${msg("Reset layers", { id: "layers-reset-label" })}
+            @click=${this.openResetDialog}
+          >
+            <span class="icon" aria-hidden="true">${unsafeHTML(RotateCcw)}</span>
+          </stellar-icon-button>
           <slot name="actions" slot="actions"></slot>
         </stellar-panel-header>
         <stellar-list role="list" part="list">
           ${repeat(this.layers, layer => layer.id, layer => this.renderLayer(layer))}
         </stellar-list>
+        <stellar-confirmation-dialog
+          .heading=${msg("Reset layers?", { id: "layers-reset-heading" })}
+          .confirmLabel=${msg("Reset")}
+          .cancelLabel=${msg("Cancel", { id: "layers-reset-cancel" })}
+          @confirm=${this.requestReset}
+        ></stellar-confirmation-dialog>
       </section>
     `;
+  }
+
+  private openResetDialog(event: Event): void {
+    this.resetDialog.showModal(event.currentTarget as HTMLElement);
+  }
+
+  private requestReset(): void {
+    this.dispatchEvent(new Event("layers-reset", { bubbles: true, composed: true }));
   }
 
   private renderLayer(layer: ModelLayer) {
