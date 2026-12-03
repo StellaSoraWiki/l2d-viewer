@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+<file target-language="ko" source-language="en" original="lit-localize-inputs" datatype="plaintext">
+<body>
+<trans-unit id="secee01d2b1ac65c4">
+  <source>Icon button</source>
+  <target>아이콘 단추</target>
+</trans-unit>
+<trans-unit id="layers-heading">
+  <source>Layers</source>
+  <target>레이어</target>
+</trans-unit>
+<trans-unit id="layer-opacity">
+  <source>Opacity percent for <x id="0" equiv-text="${layer.name}"/></source>
+  <target><x id="0" equiv-text="${layer.name}"/> 불투명도(%)</target>
+</trans-unit>
+<trans-unit id="layer-visibility">
+  <source>Visibility for <x id="0" equiv-text="${layer.name}"/></source>
+  <target><x id="0" equiv-text="${layer.name}"/> 표시 여부</target>
+</trans-unit>
+<trans-unit id="s0a7c62ee0774fa7a">
+  <source>Stop playback</source>
+  <target>재생 중지</target>
+</trans-unit>
+<trans-unit id="s6631687eb24a48e4">
+  <source>Start playback</source>
+  <target>재생 시작</target>
+</trans-unit>
+<trans-unit id="s55cedcec0891f9f0">
+  <source>Loop playback</source>
+  <target>반복 재생</target>
+</trans-unit>
+<trans-unit id="sd4755728c441b538">
+  <source>Elapsed time</source>
+  <target>경과 시간</target>
+</trans-unit>
+<trans-unit id="s51b3d035313a9c16">
+  <source>Seek playback</source>
+  <target>재생 위치 이동</target>
+</trans-unit>
+<trans-unit id="s92921878e886e36d">
+  <source>Duration</source>
+  <target>전체 길이</target>
+</trans-unit>
+<trans-unit id="s59e235d61a805a92">
+  <source>Tab panel</source>
+  <target>탭 패널</target>
+</trans-unit>
+<trans-unit id="sc3676431335cccaf">
+  <source>Tile grid</source>
+  <target>타일 그리드</target>
+</trans-unit>
+<trans-unit id="sb5eca06ad1eb7e0b">
+  <source>Couldn’t switch fullscreen mode</source>
+  <target>전체 화면 모드를 전환할 수 없습니다</target>
+</trans-unit>
+<trans-unit id="sf63f420c2f01d37b">
+  <source>Couldn’t save the screenshot</source>
+  <target>스크린샷을 저장할 수 없습니다</target>
+</trans-unit>
+<trans-unit id="s8b0ed106e306c17c">
+  <source>Saved screenshot (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)</source>
+  <target>스크린샷을 저장했습니다(<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)</target>
+</trans-unit>
+<trans-unit id="s2e7f52da19244153">
+  <source>Video recording is unavailable</source>
+  <target>비디오를 녹화할 수 없습니다</target>
+</trans-unit>
+<trans-unit id="sdff2bef33f72cce3">
+  <source>Video exported</source>
+  <target>비디오를 내보냈습니다</target>
+</trans-unit>
+<trans-unit id="s5dfe734437fc75a7">
+  <source>Recording video (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)…</source>
+  <target>비디오 녹화 중(<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)…</target>
+</trans-unit>
+<trans-unit id="s15848d7a306d43bd">
+  <source>Couldn’t start the renderer</source>
+  <target>렌더러를 시작할 수 없습니다</target>
+</trans-unit>
+<trans-unit id="s0629998530c60a42">
+  <source>No model settings file found</source>
+  <target>모델 설정 파일을 찾을 수 없습니다</target>
+</trans-unit>
+<trans-unit id="s3768c58a9ee2b64d">
+  <source>Loaded model</source>
+  <target>모델을 불러왔습니다</target>
+</trans-unit>
+<trans-unit id="s25d3c16d9875aba9">
+  <source>Couldn’t load the model</source>
+  <target>모델을 불러올 수 없습니다</target>
+</trans-unit>
+<trans-unit id="s6778abb154643b04">
+  <source>The ZIP file has no .model3.json or .model.json file</source>
+  <target>ZIP 파일에 .model3.json 또는 .model.json 파일이 없습니다</target>
+</trans-unit>
+<trans-unit id="s76ea4baf61f0713b">
+  <source>Couldn’t read the ZIP file</source>
+  <target>ZIP 파일을 읽을 수 없습니다</target>
+</trans-unit>
+<trans-unit id="s654cce83a3431aa2">
+  <source>Couldn’t load the archive</source>
+  <target>압축 파일을 불러올 수 없습니다</target>
+</trans-unit>
+<trans-unit id="seeeca1734cdbf6ca">
+  <source>Loading model</source>
+  <target>모델 불러오는 중</target>
+</trans-unit>
+<trans-unit id="s3914cb410fca44d4">
+  <source>Import</source>
+  <target>가져오기</target>
+</trans-unit>
+<trans-unit id="s12e9c9d9d9b94cf1">
+  <source>Screenshot</source>
+  <target>스크린샷</target>
+</trans-unit>
+<trans-unit id="sb32cad250448883a">
+  <source>Stop recording</source>
+  <target>녹화 중지</target>
+</trans-unit>
+<trans-unit id="sa9da29c2219e79d4">
+  <source>Start recording</source>
+  <target>녹화 시작</target>
+</trans-unit>
+<trans-unit id="s1efbfc3937d565bd">
+  <source>Background</source>
+  <target>배경</target>
+</trans-unit>
+<trans-unit id="s669b18c6d2d9c95b">
+  <source>None</source>
+  <target>없음</target>
+</trans-unit>
+<trans-unit id="s5e3cb80d43a34044">
+  <source>Black</source>
+  <target>검정</target>
+</trans-unit>
+<trans-unit id="secf3d3a7c1693e2d">
+  <source>Blue</source>
+  <target>파랑</target>
+</trans-unit>
+<trans-unit id="scf00d78fd5953f1c">
+  <source>Green</source>
+  <target>초록</target>
+</trans-unit>
+<trans-unit id="background-custom">
+  <source>Custom</source>
+  <target>사용자 지정</target>
+</trans-unit>
+<trans-unit id="s47f406f743ac9d21">
+  <source>Custom background color</source>
+  <target>사용자 지정 배경색</target>
+</trans-unit>
+<trans-unit id="s0fae70085395a77b">
+  <source>Export resolution</source>
+  <target>내보내기 해상도</target>
+</trans-unit>
+<trans-unit id="s54d1b2a64667e32e">
+  <source>Camera</source>
+  <target>카메라</target>
+</trans-unit>
+<trans-unit id="s255857544a9d5ec0">
+  <source>Reset</source>
+  <target>초기화</target>
+</trans-unit>
+<trans-unit id="s21b06c38fc4164db">
+  <source>Advanced</source>
+  <target>고급</target>
+</trans-unit>
+<trans-unit id="scc8c6c80277c1d89">
+  <source>Resolution scale</source>
+  <target>해상도 배율</target>
+</trans-unit>
+<trans-unit id="see3ba305d75e09c9">
+  <source>Framing guide</source>
+  <target>프레이밍 가이드</target>
+</trans-unit>
+<trans-unit id="sdaa6b536b76a65f5">
+  <source>Mouse tracking</source>
+  <target>마우스 추적</target>
+</trans-unit>
+<trans-unit id="credits-based-on">
+  <source>Based on <x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>lihaohong6/StellaSoraBot Live2D viewer<x id="1" equiv-text="&lt;/a&gt;"/></source>
+  <target><x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>lihaohong6/StellaSoraBot Live2D 뷰어<x id="1" equiv-text="&lt;/a&gt;"/> 기반</target>
+</trans-unit>
+<trans-unit id="sfebb69bee8b5102d">
+  <source>Source code</source>
+  <target>소스 코드</target>
+</trans-unit>
+<trans-unit id="s0b0a02a4470de153">
+  <source>Device</source>
+  <target>디바이스</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s07f84a07b4b98e4c">
+  <source>1x</source>
+  <target>1×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s41de11f116525cf3">
+  <source>1.5x</source>
+  <target>1.5×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s08034c07b4c39937">
+  <source>2x</source>
+  <target>2×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="sd745ea0ba1e14cec">
+  <source>2.5x</source>
+  <target>2.5×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s07ff4607b4bfa62e">
+  <source>3x</source>
+  <target>3×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="safebfdf2495fa963">
+  <source>Viewport</source>
+  <target>뷰포트</target>
+  <note from="lit-localize">Export resolution dropdown option</note>
+</trans-unit>
+<trans-unit id="sf0cab2483f66aa2e">
+  <source>Custom</source>
+  <target>사용자 지정</target>
+  <note from="lit-localize">Export resolution dropdown option</note>
+</trans-unit>
+<trans-unit id="sdcf7cff5142442e6">
+  <source>Toggle fullscreen</source>
+  <target>전체 화면 전환</target>
+  <note from="lit-localize">Icon button label</note>
+</trans-unit>
+<trans-unit id="s81a28b03c630b0b4">
+  <source>Custom export width</source>
+  <target>사용자 지정 내보내기 너비</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s259a6b881cae3f83">
+  <source>Custom export height</source>
+  <target>사용자 지정 내보내기 높이</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s1db6360db0fbd814">
+  <source>Pan X</source>
+  <target>가로 이동</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s1db6370db0fbd9c7">
+  <source>Pan Y</source>
+  <target>세로 이동</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s2706a162264c46f1">
+  <source>Scale</source>
+  <target>배율</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s8dd37619f42fa90c">
+  <source>Pan</source>
+  <target>이동</target>
+  <note from="lit-localize">Label for keybinds; keep under 8 characters</note>
+</trans-unit>
+<trans-unit id="s166bd56d19670a72">
+  <source>Zoom</source>
+  <target>확대/축소</target>
+  <note from="lit-localize">Label for keybinds; keep under 8 characters</note>
+</trans-unit>
+<trans-unit id="s1cfec4d5cba2e56c">
+  <source>Motion Group</source>
+  <target>모션 그룹</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s191bbfc4126e2367">
+  <source>Motion</source>
+  <target>모션</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s6ab73c998850c5ab">
+  <source>Expression</source>
+  <target>표정</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s8a4ff2bd9c13498c">
+  <source>Record</source>
+  <target>녹화</target>
+  <note from="lit-localize">Small screen: start recording action</note>
+</trans-unit>
+<trans-unit id="sd9ad53251f2330a5">
+  <source>Stop</source>
+  <target>중지</target>
+  <note from="lit-localize">Small screen: stop recording action</note>
+</trans-unit>
+<trans-unit id="s5efd695469fdfbc7">
+  <source>Drop ZIP file</source>
+  <target>ZIP 파일 놓기</target>
+  <note from="lit-localize">Text overlaid when file is being dragged over viewport</note>
+</trans-unit>
+<trans-unit id="s49cbb899f39d446c">
+  <source>None available</source>
+  <target>사용 가능한 항목 없음</target>
+  <note from="lit-localize">Tile grid empty state</note>
+</trans-unit>
+</body>
+</file>
+</xliff>

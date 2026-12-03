@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/lit/lit/main/packages/localize-tools/config.schema.json",
   "sourceLocale": "en",
-  "targetLocales": ["en-GB", "zh-Hans"],
+  "targetLocales": ["en-GB", "zh-Hans", "ko", "ja", "th", "vi", "fil"],
   "tsConfig": "tsconfig.json",
   "output": {
     "mode": "runtime",

@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+<file target-language="ja" source-language="en" original="lit-localize-inputs" datatype="plaintext">
+<body>
+<trans-unit id="secee01d2b1ac65c4">
+  <source>Icon button</source>
+  <target>アイコン ボタン</target>
+</trans-unit>
+<trans-unit id="layers-heading">
+  <source>Layers</source>
+  <target>レイヤー</target>
+</trans-unit>
+<trans-unit id="layer-opacity">
+  <source>Opacity percent for <x id="0" equiv-text="${layer.name}"/></source>
+  <target><x id="0" equiv-text="${layer.name}"/> の不透明度 (%)</target>
+</trans-unit>
+<trans-unit id="layer-visibility">
+  <source>Visibility for <x id="0" equiv-text="${layer.name}"/></source>
+  <target><x id="0" equiv-text="${layer.name}"/> の表示</target>
+</trans-unit>
+<trans-unit id="s0a7c62ee0774fa7a">
+  <source>Stop playback</source>
+  <target>再生を停止</target>
+</trans-unit>
+<trans-unit id="s6631687eb24a48e4">
+  <source>Start playback</source>
+  <target>再生を開始</target>
+</trans-unit>
+<trans-unit id="s55cedcec0891f9f0">
+  <source>Loop playback</source>
+  <target>ループ再生</target>
+</trans-unit>
+<trans-unit id="sd4755728c441b538">
+  <source>Elapsed time</source>
+  <target>経過時間</target>
+</trans-unit>
+<trans-unit id="s51b3d035313a9c16">
+  <source>Seek playback</source>
+  <target>再生位置を移動</target>
+</trans-unit>
+<trans-unit id="s92921878e886e36d">
+  <source>Duration</source>
+  <target>再生時間</target>
+</trans-unit>
+<trans-unit id="s59e235d61a805a92">
+  <source>Tab panel</source>
+  <target>タブ パネル</target>
+</trans-unit>
+<trans-unit id="sc3676431335cccaf">
+  <source>Tile grid</source>
+  <target>タイル グリッド</target>
+</trans-unit>
+<trans-unit id="sb5eca06ad1eb7e0b">
+  <source>Couldn’t switch fullscreen mode</source>
+  <target>全画面表示を切り替えられませんでした</target>
+</trans-unit>
+<trans-unit id="sf63f420c2f01d37b">
+  <source>Couldn’t save the screenshot</source>
+  <target>スクリーンショットを保存できませんでした</target>
+</trans-unit>
+<trans-unit id="s8b0ed106e306c17c">
+  <source>Saved screenshot (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)</source>
+  <target>スクリーンショットを保存しました (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)</target>
+</trans-unit>
+<trans-unit id="s2e7f52da19244153">
+  <source>Video recording is unavailable</source>
+  <target>動画を録画できません</target>
+</trans-unit>
+<trans-unit id="sdff2bef33f72cce3">
+  <source>Video exported</source>
+  <target>動画をエクスポートしました</target>
+</trans-unit>
+<trans-unit id="s5dfe734437fc75a7">
+  <source>Recording video (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)…</source>
+  <target>動画を録画しています (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)…</target>
+</trans-unit>
+<trans-unit id="s15848d7a306d43bd">
+  <source>Couldn’t start the renderer</source>
+  <target>レンダラーを起動できませんでした</target>
+</trans-unit>
+<trans-unit id="s0629998530c60a42">
+  <source>No model settings file found</source>
+  <target>モデル設定ファイルが見つかりませんでした</target>
+</trans-unit>
+<trans-unit id="s3768c58a9ee2b64d">
+  <source>Loaded model</source>
+  <target>モデルを読み込みました</target>
+</trans-unit>
+<trans-unit id="s25d3c16d9875aba9">
+  <source>Couldn’t load the model</source>
+  <target>モデルを読み込めませんでした</target>
+</trans-unit>
+<trans-unit id="s6778abb154643b04">
+  <source>The ZIP file has no .model3.json or .model.json file</source>
+  <target>ZIP ファイルに .model3.json または .model.json ファイルがありません</target>
+</trans-unit>
+<trans-unit id="s76ea4baf61f0713b">
+  <source>Couldn’t read the ZIP file</source>
+  <target>ZIP ファイルを読み込めませんでした</target>
+</trans-unit>
+<trans-unit id="s654cce83a3431aa2">
+  <source>Couldn’t load the archive</source>
+  <target>アーカイブを読み込めませんでした</target>
+</trans-unit>
+<trans-unit id="seeeca1734cdbf6ca">
+  <source>Loading model</source>
+  <target>モデルを読み込んでいます</target>
+</trans-unit>
+<trans-unit id="s3914cb410fca44d4">
+  <source>Import</source>
+  <target>インポート</target>
+</trans-unit>
+<trans-unit id="s12e9c9d9d9b94cf1">
+  <source>Screenshot</source>
+  <target>スクリーンショット</target>
+</trans-unit>
+<trans-unit id="sb32cad250448883a">
+  <source>Stop recording</source>
+  <target>録画を停止</target>
+</trans-unit>
+<trans-unit id="sa9da29c2219e79d4">
+  <source>Start recording</source>
+  <target>録画を開始</target>
+</trans-unit>
+<trans-unit id="s1efbfc3937d565bd">
+  <source>Background</source>
+  <target>背景</target>
+</trans-unit>
+<trans-unit id="s669b18c6d2d9c95b">
+  <source>None</source>
+  <target>なし</target>
+</trans-unit>
+<trans-unit id="s5e3cb80d43a34044">
+  <source>Black</source>
+  <target>黒</target>
+</trans-unit>
+<trans-unit id="secf3d3a7c1693e2d">
+  <source>Blue</source>
+  <target>青</target>
+</trans-unit>
+<trans-unit id="scf00d78fd5953f1c">
+  <source>Green</source>
+  <target>緑</target>
+</trans-unit>
+<trans-unit id="background-custom">
+  <source>Custom</source>
+  <target>カスタム</target>
+</trans-unit>
+<trans-unit id="s47f406f743ac9d21">
+  <source>Custom background color</source>
+  <target>カスタム背景色</target>
+</trans-unit>
+<trans-unit id="s0fae70085395a77b">
+  <source>Export resolution</source>
+  <target>エクスポート解像度</target>
+</trans-unit>
+<trans-unit id="s54d1b2a64667e32e">
+  <source>Camera</source>
+  <target>カメラ</target>
+</trans-unit>
+<trans-unit id="s255857544a9d5ec0">
+  <source>Reset</source>
+  <target>リセット</target>
+</trans-unit>
+<trans-unit id="s21b06c38fc4164db">
+  <source>Advanced</source>
+  <target>詳細設定</target>
+</trans-unit>
+<trans-unit id="scc8c6c80277c1d89">
+  <source>Resolution scale</source>
+  <target>解像度の倍率</target>
+</trans-unit>
+<trans-unit id="see3ba305d75e09c9">
+  <source>Framing guide</source>
+  <target>フレーミング ガイド</target>
+</trans-unit>
+<trans-unit id="sdaa6b536b76a65f5">
+  <source>Mouse tracking</source>
+  <target>マウス追跡</target>
+</trans-unit>
+<trans-unit id="credits-based-on">
+  <source>Based on <x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>lihaohong6/StellaSoraBot Live2D viewer<x id="1" equiv-text="&lt;/a&gt;"/></source>
+  <target><x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>lihaohong6/StellaSoraBot Live2D ビューアー<x id="1" equiv-text="&lt;/a&gt;"/>をベースに開発</target>
+</trans-unit>
+<trans-unit id="sfebb69bee8b5102d">
+  <source>Source code</source>
+  <target>ソース コード</target>
+</trans-unit>
+<trans-unit id="s0b0a02a4470de153">
+  <source>Device</source>
+  <target>デバイス</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s07f84a07b4b98e4c">
+  <source>1x</source>
+  <target>1×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s41de11f116525cf3">
+  <source>1.5x</source>
+  <target>1.5×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s08034c07b4c39937">
+  <source>2x</source>
+  <target>2×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="sd745ea0ba1e14cec">
+  <source>2.5x</source>
+  <target>2.5×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="s07ff4607b4bfa62e">
+  <source>3x</source>
+  <target>3×</target>
+  <note from="lit-localize">Dropdown option for display resolution scale</note>
+</trans-unit>
+<trans-unit id="safebfdf2495fa963">
+  <source>Viewport</source>
+  <target>ビューポート</target>
+  <note from="lit-localize">Export resolution dropdown option</note>
+</trans-unit>
+<trans-unit id="sf0cab2483f66aa2e">
+  <source>Custom</source>
+  <target>カスタム</target>
+  <note from="lit-localize">Export resolution dropdown option</note>
+</trans-unit>
+<trans-unit id="sdcf7cff5142442e6">
+  <source>Toggle fullscreen</source>
+  <target>全画面表示の切り替え</target>
+  <note from="lit-localize">Icon button label</note>
+</trans-unit>
+<trans-unit id="s81a28b03c630b0b4">
+  <source>Custom export width</source>
+  <target>カスタムのエクスポート幅</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s259a6b881cae3f83">
+  <source>Custom export height</source>
+  <target>カスタムのエクスポートの高さ</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s1db6360db0fbd814">
+  <source>Pan X</source>
+  <target>横方向の移動</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s1db6370db0fbd9c7">
+  <source>Pan Y</source>
+  <target>縦方向の移動</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s2706a162264c46f1">
+  <source>Scale</source>
+  <target>倍率</target>
+  <note from="lit-localize">Input field label</note>
+</trans-unit>
+<trans-unit id="s8dd37619f42fa90c">
+  <source>Pan</source>
+  <target>移動</target>
+  <note from="lit-localize">Label for keybinds; keep under 8 characters</note>
+</trans-unit>
+<trans-unit id="s166bd56d19670a72">
+  <source>Zoom</source>
+  <target>ズーム</target>
+  <note from="lit-localize">Label for keybinds; keep under 8 characters</note>
+</trans-unit>
+<trans-unit id="s1cfec4d5cba2e56c">
+  <source>Motion Group</source>
+  <target>モーショングループ</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s191bbfc4126e2367">
+  <source>Motion</source>
+  <target>モーション</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s6ab73c998850c5ab">
+  <source>Expression</source>
+  <target>表情</target>
+  <note from="lit-localize">Live2D Cubism name, leave as is or use its vocabulary</note>
+</trans-unit>
+<trans-unit id="s8a4ff2bd9c13498c">
+  <source>Record</source>
+  <target>録画</target>
+  <note from="lit-localize">Small screen: start recording action</note>
+</trans-unit>
+<trans-unit id="sd9ad53251f2330a5">
+  <source>Stop</source>
+  <target>停止</target>
+  <note from="lit-localize">Small screen: stop recording action</note>
+</trans-unit>
+<trans-unit id="s5efd695469fdfbc7">
+  <source>Drop ZIP file</source>
+  <target>ZIP ファイルをドロップ</target>
+  <note from="lit-localize">Text overlaid when file is being dragged over viewport</note>
+</trans-unit>
+<trans-unit id="s49cbb899f39d446c">
+  <source>None available</source>
+  <target>利用できる項目がありません</target>
+  <note from="lit-localize">Tile grid empty state</note>
+</trans-unit>
+</body>
+</file>
+</xliff>

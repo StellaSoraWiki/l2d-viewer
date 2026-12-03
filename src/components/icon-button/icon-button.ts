@@ -1,3 +1,4 @@
+import { localized, msg } from "@lit/localize";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
@@ -31,10 +32,11 @@ export function getStellarIconButtonAccessibleLabel(
   const label = ariaLabel.trim();
   if (label) return label;
   if (ariaLabelledBy.trim()) return undefined;
-  return title.trim() || "Icon button";
+  return title.trim() || msg("Icon button");
 }
 
 @customElement("stellar-icon-button")
+@localized()
 export class StellarIconButton extends LitElement {
   @property({ type: String, reflect: true })
   variant: StellarIconButtonVariant = "surface";

@@ -130,22 +130,27 @@
 </trans-unit>
 <trans-unit id="s07f84a07b4b98e4c">
   <source>1x</source>
+  <target>1×</target>
   <note from="lit-localize">Dropdown option for display resolution scale</note>
 </trans-unit>
 <trans-unit id="s41de11f116525cf3">
   <source>1.5x</source>
+  <target>1.5×</target>
   <note from="lit-localize">Dropdown option for display resolution scale</note>
 </trans-unit>
 <trans-unit id="s08034c07b4c39937">
   <source>2x</source>
+  <target>2×</target>
   <note from="lit-localize">Dropdown option for display resolution scale</note>
 </trans-unit>
 <trans-unit id="sd745ea0ba1e14cec">
   <source>2.5x</source>
+  <target>2.5×</target>
   <note from="lit-localize">Dropdown option for display resolution scale</note>
 </trans-unit>
 <trans-unit id="s07ff4607b4bfa62e">
   <source>3x</source>
+  <target>3×</target>
   <note from="lit-localize">Dropdown option for display resolution scale</note>
 </trans-unit>
 <trans-unit id="s8dd37619f42fa90c">
@@ -225,6 +230,78 @@
 <trans-unit id="layer-visibility">
   <source>Visibility for <x id="0" equiv-text="${layer.name}"/></source>
   <target><x id="0" equiv-text="${layer.name}"/>的可见性</target>
+</trans-unit>
+<trans-unit id="secee01d2b1ac65c4">
+  <source>Icon button</source>
+  <target>图标按钮</target>
+</trans-unit>
+<trans-unit id="s59e235d61a805a92">
+  <source>Tab panel</source>
+  <target>选项卡面板</target>
+</trans-unit>
+<trans-unit id="sc3676431335cccaf">
+  <source>Tile grid</source>
+  <target>磁贴网格</target>
+</trans-unit>
+<trans-unit id="sb5eca06ad1eb7e0b">
+  <source>Couldn’t switch fullscreen mode</source>
+  <target>无法切换全屏模式</target>
+</trans-unit>
+<trans-unit id="sf63f420c2f01d37b">
+  <source>Couldn’t save the screenshot</source>
+  <target>无法保存屏幕截图</target>
+</trans-unit>
+<trans-unit id="s8b0ed106e306c17c">
+  <source>Saved screenshot (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)</source>
+  <target>已保存屏幕截图（<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>）</target>
+</trans-unit>
+<trans-unit id="s2e7f52da19244153">
+  <source>Video recording is unavailable</source>
+  <target>无法录制视频</target>
+</trans-unit>
+<trans-unit id="sdff2bef33f72cce3">
+  <source>Video exported</source>
+  <target>已导出视频</target>
+</trans-unit>
+<trans-unit id="s5dfe734437fc75a7">
+  <source>Recording video (<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>)…</source>
+  <target>正在录制视频（<x id="0" equiv-text="${target.width}"/> × <x id="1" equiv-text="${target.height}"/>）…</target>
+</trans-unit>
+<trans-unit id="s15848d7a306d43bd">
+  <source>Couldn’t start the renderer</source>
+  <target>无法启动渲染器</target>
+</trans-unit>
+<trans-unit id="s0629998530c60a42">
+  <source>No model settings file found</source>
+  <target>找不到模型设置文件</target>
+</trans-unit>
+<trans-unit id="s3768c58a9ee2b64d">
+  <source>Loaded model</source>
+  <target>已加载模型</target>
+</trans-unit>
+<trans-unit id="s25d3c16d9875aba9">
+  <source>Couldn’t load the model</source>
+  <target>无法加载模型</target>
+</trans-unit>
+<trans-unit id="s6778abb154643b04">
+  <source>The ZIP file has no .model3.json or .model.json file</source>
+  <target>ZIP 文件中没有 .model3.json 或 .model.json 文件</target>
+</trans-unit>
+<trans-unit id="s76ea4baf61f0713b">
+  <source>Couldn’t read the ZIP file</source>
+  <target>无法读取 ZIP 文件</target>
+</trans-unit>
+<trans-unit id="s654cce83a3431aa2">
+  <source>Couldn’t load the archive</source>
+  <target>无法加载压缩文件</target>
+</trans-unit>
+<trans-unit id="credits-based-on">
+  <source>Based on <x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>lihaohong6/StellaSoraBot Live2D viewer<x id="1" equiv-text="&lt;/a&gt;"/></source>
+  <target>基于 <x id="0" equiv-text="&lt;a part=&quot;link&quot; target=&quot;_blank&quot; href=&quot;https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html&quot;&gt;"/>lihaohong6/StellaSoraBot Live2D 查看器<x id="1" equiv-text="&lt;/a&gt;"/></target>
+</trans-unit>
+<trans-unit id="sfebb69bee8b5102d">
+  <source>Source code</source>
+  <target>源代码</target>
 </trans-unit>
 </body>
 </file>

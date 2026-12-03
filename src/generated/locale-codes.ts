@@ -12,6 +12,11 @@ export const sourceLocale = `en`;
  */
 export const targetLocales = [
   `en-GB`,
+  `fil`,
+  `ja`,
+  `ko`,
+  `th`,
+  `vi`,
   `zh-Hans`,
 ] as const;
 
@@ -21,5 +26,10 @@ export const targetLocales = [
 export const allLocales = [
   `en`,
   `en-GB`,
+  `fil`,
+  `ja`,
+  `ko`,
+  `th`,
+  `vi`,
   `zh-Hans`,
 ] as const;
