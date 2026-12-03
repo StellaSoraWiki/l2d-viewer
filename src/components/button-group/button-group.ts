@@ -114,9 +114,8 @@ export class StellarButtonGroup extends LitElement {
       return;
     }
 
-    let index = this.selectedValue
-      ? buttons.findIndex((button) => button.value === this.selectedValue)
-      : this.selectedIndex;
+    const valueIndex = buttons.findIndex((button) => button.value === this.selectedValue);
+    let index = this.selectedValue ? valueIndex : this.selectedIndex;
 
     if (index < 0 || index >= buttons.length || buttons[index].disabled) {
       index = buttons.findIndex((button) => button.selected && !button.disabled);
@@ -126,7 +125,8 @@ export class StellarButtonGroup extends LitElement {
     }
 
     this.selectedIndex = index;
-    if (index >= 0 && this.selectedValue !== buttons[index].value) {
+    // Slotted children can arrive after the requested value is set.
+    if (index >= 0 && (!this.selectedValue || valueIndex >= 0) && this.selectedValue !== buttons[index].value) {
       this.selectedValue = buttons[index].value;
     }
 
