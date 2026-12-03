@@ -127,6 +127,18 @@ test("edits the opacity and visibility of a paused Cubism layer", async ({ page 
   const fieldFrame = row.locator('[part="field"]');
   await expect(fieldFrame).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
+  const icon = row.locator(".opacity-icon");
+  await icon.scrollIntoViewIfNeeded();
+  const iconBox = (await icon.boundingBox())!;
+  const x = iconBox.x + iconBox.width / 2;
+  const y = iconBox.y + iconBox.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 42, y);
+  await expect(field).toHaveValue("90");
+  await expect.poll(drawableOpacity).toBeCloseTo(initial.opacity * 0.9);
+  await page.mouse.up();
+
   await field.fill("35");
   await expect(fieldFrame).toHaveCSS("outline-style", "solid");
   await field.press("Enter");
