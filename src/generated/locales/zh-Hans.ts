@@ -87,5 +87,8 @@
 'sc65ea2cf2f21a13a': `缩小`,
 'sf141fba79169339e': `向右平移`,
 'sffe658769ef2043a': `切换录制`,
+'layers-reset-cancel': `取消`,
+'layers-reset-heading': `重置图层？`,
+'layers-reset-label': `重置图层`,
     };
   
