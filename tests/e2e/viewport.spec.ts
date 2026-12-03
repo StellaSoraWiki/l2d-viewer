@@ -34,14 +34,14 @@ test.describe('Viewport interactions', () => {
     await expect.poll(async () => await viewer.evaluate((el: Live2DViewer) => el.scale)).toBeLessThan(before * 1.5);
   });
 
-  test('mouse wheel zoom keeps the model point under the cursor anchored', async ({ page }) => {
+  test('mouse wheel zoom keeps the model point under the cursor anchored', async ({ page, browserName, isMobile }) => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
 
     const cursor = await viewer.evaluate((el: Live2DViewer) => {
       const vp = el.shadowRoot!.querySelector('#viewport') as HTMLElement;
       const r = vp.getBoundingClientRect();
-      return { x: r.left + r.width * 0.3, y: r.top + r.height * 0.35 };
+      return { x: Math.round(r.left + r.width * 0.3), y: Math.round(r.top + r.height * 0.35) };
     });
 
     const sample = (point: { x: number; y: number }) =>
@@ -55,8 +55,16 @@ test.describe('Viewport interactions', () => {
       }, point);
 
     const before = await sample(cursor);
-    await page.mouse.move(cursor.x, cursor.y);
-    await page.mouse.wheel(0, -200);
+    if (browserName === 'webkit' && isMobile) {
+      await viewer.getByTestId('viewport').evaluate((viewport, { x, y }) => {
+        viewport.dispatchEvent(new WheelEvent('wheel', {
+          clientX: x, clientY: y, deltaY: -200, bubbles: true, cancelable: true,
+        }));
+      }, cursor);
+    } else {
+      await page.mouse.move(cursor.x, cursor.y);
+      await page.mouse.wheel(0, -200);
+    }
     await expect.poll(async () => await viewer.evaluate((el: Live2DViewer) => el.scale)).toBeGreaterThan(before.scale);
     const after = await sample(cursor);
 
@@ -67,7 +75,7 @@ test.describe('Viewport interactions', () => {
   test('keyboard pan and zoom', async ({ page }) => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
-    await viewer.evaluate((el: Live2DViewer) => el.focus());
+    await viewer.getByTestId('viewport').focus();
     const before = await viewer.evaluate((el: Live2DViewer) => ({ x: el.panX, y: el.panY, s: el.scale }));
 
     await page.keyboard.down('KeyA');
@@ -99,9 +107,9 @@ test.describe('Viewport interactions', () => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
     await viewer.evaluate((el: Live2DViewer) => {
-      el.focus();
       el.enableArrowKeyPan = true;
     });
+    await viewer.getByTestId('viewport').focus();
     const before = await viewer.evaluate((el: Live2DViewer) => ({ x: el.panX, y: el.panY, s: el.scale }));
 
     await page.keyboard.down('ArrowLeft');
@@ -125,12 +133,12 @@ test.describe('Viewport interactions', () => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
     await viewer.evaluate((el: Live2DViewer) => { el.panX = 50; el.panY = -30; el.scale = 1.5; });
-    await viewer.getByTestId('reset-action').click();
+    await viewer.getByTestId('reset-action').locator('button').click();
     const vals = await viewer.evaluate((el: Live2DViewer) => ({ x: el.panX, y: el.panY, s: el.scale }));
     expect(vals).toEqual({ x: 0, y: 0, s: 0.9 });
   });
 
-  test('fullscreen toggle via button', async ({ page, browserName }) => {
+  test('fullscreen toggle via button', async ({ page }) => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
     await viewer.evaluate((el: Live2DViewer) => {
@@ -149,9 +157,7 @@ test.describe('Viewport interactions', () => {
         return Promise.resolve();
       };
     });
-    // This is done because there's the small screen and large screen action.
-    // Ideally, we would test these seperately... but this works for now.
-    const btn = test.info().project.name.includes('Mobile') ? viewer.getByTestId('fullscreen-action').first() : viewer.getByTestId('fullscreen-action').last();
+    const btn = viewer.getByTestId('fullscreen-action').filter({ visible: true }).locator('button');
     await btn.click();
     await expect.poll(async () => await viewer.evaluate((el: Live2DViewer) => el.isFullscreen)).toBe(true);
     await btn.click();
@@ -162,7 +168,6 @@ test.describe('Viewport interactions', () => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
     await viewer.evaluate((el: Live2DViewer) => {
-      el.focus();
       el.requestFullscreen = function () {
         Object.defineProperty(document, 'fullscreenElement', { value: el, configurable: true });
         document.dispatchEvent(new Event('fullscreenchange'));
@@ -176,9 +181,10 @@ test.describe('Viewport interactions', () => {
         return Promise.resolve();
       };
     });
-    await page.keyboard.press('F');
+    await viewer.getByTestId('viewport').focus();
+    await page.keyboard.press('KeyF');
     await expect.poll(async () => await viewer.evaluate((el: Live2DViewer) => el.isFullscreen)).toBe(true);
-    await page.keyboard.press('F');
+    await page.keyboard.press('KeyF');
     await expect.poll(async () => await viewer.evaluate((el: Live2DViewer) => el.isFullscreen)).toBe(false);
   });
 });

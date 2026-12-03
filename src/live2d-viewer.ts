@@ -1572,7 +1572,7 @@ export class Live2DViewer extends LitElement {
 
       <span class="elevation-3" id="status" part="status" role="status" data-testid="status">${loading ? "" : this.statusMsg}</span>
 
-      <stellar-button variant="base" class="elevation-1" data-testid="fullscreen-action" class="fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+      <stellar-button variant="base" data-testid="fullscreen-action" class="elevation-1 fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
         ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)}
         <kbd>F</kbd>
       </stellar-button>
