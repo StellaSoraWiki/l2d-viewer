@@ -16,6 +16,8 @@ import "../list-item/list-item.js";
 import "../list/list.js";
 import "../panel-header/panel-header.js";
 
+import { VisibilitySweep } from "./visibility-sweep.js";
+
 export type LayerChangeEvent = CustomEvent<LayerChange>;
 export type LayerPreviewIntentEvent = CustomEvent<LayerPreviewIntent>;
 
@@ -42,6 +44,13 @@ export class StellarLayersPanel extends LitElement {
     const scroller = list.getBoundingClientRect();
     const bounds = row.getBoundingClientRect();
     list.scrollTop += bounds.top + bounds.height / 2 - (scroller.top + list.clientHeight / 2);
+  }
+
+  private readonly visibilitySweep = new VisibilitySweep((id, visible) => this.changeLayer({ id, visible }));
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.visibilitySweep.cancel();
   }
 
   static override styles = css`
@@ -146,6 +155,12 @@ export class StellarLayersPanel extends LitElement {
       padding: 0;
     }
 
+    .visibility-toggle::part(button) {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     .icon {
       display: inline-flex;
       flex: none;
@@ -179,7 +194,14 @@ export class StellarLayersPanel extends LitElement {
           ${this.renderPreviewToggle()}
           <slot name="actions" slot="actions"></slot>
         </stellar-panel-header>
-        <stellar-list role="list" part="list">
+        <stellar-list
+          role="list"
+          part="list"
+          @pointermove=${(event: PointerEvent) => this.visibilitySweep.move(event)}
+          @pointerup=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
+          @pointercancel=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
+          @lostpointercapture=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
+        >
           ${repeat(this.layers, layer => layer.id, layer => this.renderLayer(layer))}
         </stellar-list>
         <stellar-confirmation-dialog
@@ -262,9 +284,16 @@ export class StellarLayersPanel extends LitElement {
         <stellar-icon-button
           slot="end"
           variant="text"
+          class="visibility-toggle"
           .pressed=${layer.visible}
           aria-label=${msg(str`Visibility for ${layer.name}`, { id: "layer-visibility" })}
-          @click=${() => this.changeLayer({ id: layer.id, visible: !layer.visible })}
+          @pointerdown=${(event: PointerEvent) => {
+            const list = (event.currentTarget as HTMLElement).closest("stellar-list");
+            if (list) this.visibilitySweep.start(event, layer.id, !layer.visible, list);
+          }}
+          @click=${(event: MouseEvent) => {
+            if (this.visibilitySweep.allowsClick(event)) this.changeLayer({ id: layer.id, visible: !layer.visible });
+          }}
         >
           <span class="icon" aria-hidden="true">${unsafeHTML(layer.visible ? Eye : EyeClosed)}</span>
         </stellar-icon-button>
