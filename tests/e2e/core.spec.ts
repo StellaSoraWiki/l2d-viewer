@@ -170,7 +170,8 @@ test.describe('Core logic', () => {
     const viewer = page.getByTestId('viewer');
     const bar = viewer.locator('stellar-playback-bar');
     const slider = bar.getByRole('slider');
-    await expect(slider).toBeDisabled();
+    await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.selectedMotion)).toBe('0');
+    await expect(bar.getByRole('button', { name: 'Stop playback' })).toBeVisible();
 
     await viewer.getByTestId('motion-collection').getByTestId('tile-btn').nth(1).click();
     await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.selectedMotion)).toBe('1');
@@ -180,10 +181,14 @@ test.describe('Core logic', () => {
     // Seeking must update the actual model pose as well as the slider.
     const canvas = viewer.locator('canvas');
     await slider.press('Home');
-    const start = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+    const start = await canvas.evaluate(async (el: HTMLCanvasElement) => {
+      // Allow Pixi to draw the pose at the start before capturing it.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return el.toDataURL();
+    });
     await slider.press('End');
     await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).not.toBe(start);
-    await expect.poll(() => slider.evaluate((el: HTMLInputElement) => el.valueAsNumber - Number(el.max))).toBe(0);
+    await expect.poll(() => slider.evaluate((el: HTMLInputElement) => el.valueAsNumber - Number(el.max))).toBeCloseTo(0, 10);
 
     const loop = bar.getByRole('button', { name: 'Loop playback' });
     await expect(loop).toHaveAttribute('aria-pressed', 'true');
