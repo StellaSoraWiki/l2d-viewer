@@ -50,7 +50,6 @@ export class StellarTileItem extends LitElement {
         line-height: 1.25;
         text-align: center;
         cursor: pointer;
-        touch-action: manipulation;
         @media (hover: hover) {
           &:hover:not(:disabled) {
             background: color-mix(
