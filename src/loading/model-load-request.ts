@@ -5,6 +5,10 @@ export class ModelLoadRequest {
     return this.active !== null;
   }
 
+  get signal(): AbortSignal | null {
+    return this.active?.signal ?? null;
+  }
+
   begin(): AbortSignal {
     const previous = this.active;
     const controller = new AbortController();
