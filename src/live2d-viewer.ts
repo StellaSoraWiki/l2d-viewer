@@ -98,7 +98,7 @@ function syncLocale(): void {
     const normalized = language.toLowerCase();
     const exact = targetLocales.find(locale => locale.toLowerCase() === normalized);
     const base = normalized.split("-")[0];
-    const match = exact ?? (base === sourceLocale
+    const match = exact ?? (sourceLocale.toLowerCase() === normalized || base === sourceLocale.toLowerCase().split("-")[0]
       ? sourceLocale
       : targetLocales.find(locale => locale.toLowerCase().split("-")[0] === base));
     if (match) {

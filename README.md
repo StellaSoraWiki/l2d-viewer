@@ -42,13 +42,15 @@ Use the [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-
 
 Keep test case prose lowercase and succinct. Use Lit Localize for all user-facing text, including accessibility labels.
 
+All locale identifiers are required to be canonical, two-part BCP 47 language-region tags (for example, `fil-PH`). This applies to the source locale, every target locale in `lit-localize.json`, and generated locale filenames. Locale identifiers must use canonical casing.
+
 ### Supported languages
 
-- English (US) uses the [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/welcome/).
-- [English (UK) (PDF)](https://download.microsoft.com/download/9/8/8/98834e3c-f0be-40c9-af56-35a0cc1ab65f/eng-gbr-StyleGuide.pdf)
-- [Chinese (Simplified) (PDF)](https://download.microsoft.com/download/1/5/9/159cb91c-b61b-4385-97ca-80ccc7ff1fa0/zho-chn-StyleGuide.pdf)
-- [Korean (PDF)](https://download.microsoft.com/download/5/b/6/5b62389f-4e3b-4c77-bc18-94efba2fa7bb/kor-kor-StyleGuide.pdf)
-- [Japanese (PDF)](https://download.microsoft.com/download/bb82f407-78f4-4df4-accd-d63ceaadd24a/jpn-jpn-StyleGuide.pdf)
-- [Thai (PDF)](https://download.microsoft.com/download/3/f/2/3f236167-639e-46f2-8201-554c36bcbf31/tha-tha-StyleGuide.pdf)
-- [Vietnamese (PDF)](https://download.microsoft.com/download/b/f/e/bfecb1b4-21ab-48fd-a48c-c2471b026f8f/vie-vnm-StyleGuide.pdf)
-- [Filipino (PDF)](https://download.microsoft.com/download/25b05cb0-c8ad-41f0-be2e-30335c6ceb6a/fil-fil-StyleGuide.pdf)
+- English (US) (`en-US`) uses the [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/welcome/).
+- [English (UK) (`en-GB`) (PDF)](https://download.microsoft.com/download/9/8/8/98834e3c-f0be-40c9-af56-35a0cc1ab65f/eng-gbr-StyleGuide.pdf)
+- [Chinese (Simplified) (`zh-CN`) (PDF)](https://download.microsoft.com/download/1/5/9/159cb91c-b61b-4385-97ca-80ccc7ff1fa0/zho-chn-StyleGuide.pdf)
+- [Korean (`ko-KR`) (PDF)](https://download.microsoft.com/download/5/b/6/5b62389f-4e3b-4c77-bc18-94efba2fa7bb/kor-kor-StyleGuide.pdf)
+- [Japanese (`ja-JP`) (PDF)](https://download.microsoft.com/download/bb82f407-78f4-4df4-accd-d63ceaadd24a/jpn-jpn-StyleGuide.pdf)
+- [Thai (`th-TH`) (PDF)](https://download.microsoft.com/download/3/f/2/3f236167-639e-46f2-8201-554c36bcbf31/tha-tha-StyleGuide.pdf)
+- [Vietnamese (`vi-VN`) (PDF)](https://download.microsoft.com/download/b/f/e/bfecb1b4-21ab-48fd-a48c-c2471b026f8f/vie-vnm-StyleGuide.pdf)
+- [Filipino (`fil-PH`) (PDF)](https://download.microsoft.com/download/25b05cb0-c8ad-41f0-be2e-30335c6ceb6a/fil-fil-StyleGuide.pdf)
