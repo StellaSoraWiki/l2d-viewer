@@ -17,7 +17,7 @@ test("localizes controls and keeps them within a compact viewer", async ({ page 
 
   const locales = [
     { preferences: ["en-GB"], lang: "en-GB", importLabel: "Import" },
-    { preferences: ["zh-CN"], lang: "zh-CN", importLabel: "导入" },
+    { preferences: ["zh-Hans"], lang: "zh-Hans", importLabel: "导入" },
     { preferences: ["ko-KR"], lang: "ko-KR", importLabel: "가져오기" },
     { preferences: ["ja-JP"], lang: "ja-JP", importLabel: "インポート" },
     { preferences: ["th-TH"], lang: "th-TH", importLabel: "นำเข้า" },
