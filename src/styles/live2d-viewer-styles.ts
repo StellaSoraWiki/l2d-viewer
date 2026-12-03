@@ -213,6 +213,10 @@ export const live2DViewerStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .model-load-overlay {
+      --model-load-spinner-delay: var(--model-load-delay);
+    }
+
     .model-load-overlay,
     .model-load-center {
       animation-duration: 0s;
