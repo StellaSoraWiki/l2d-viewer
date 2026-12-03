@@ -12,6 +12,62 @@ test.describe('Core logic', () => {
     await loadFixture(page);
   });
 
+  test('stages the loading fades separately for each request', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const viewer = await gotoViewer(page);
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    await page.route('**/first-load.zip', async route => {
+      await first.promise;
+      await route.abort().catch(() => {});
+    });
+    await page.route('**/second-load.zip', async route => {
+      await second.promise;
+      await route.fulfill({ path: fixturePath });
+    });
+
+    const overlay = viewer.locator('.model-load-overlay');
+    const opacityAt = (time: number) => overlay.evaluate((layer, time) => {
+      const spinner = layer.querySelector('.model-load-center')!;
+      return [layer, spinner].map(element => {
+        const [fade] = element.getAnimations().filter(animation =>
+          animation instanceof CSSAnimation && animation.animationName === 'model-load-fade'
+        );
+        fade.pause();
+        fade.currentTime = time;
+        return Number(getComputedStyle(element).opacity);
+      });
+    }, time);
+
+    try {
+      await viewer.evaluate((el: Live2DViewer) => { el.archivePath = './first-load.zip'; });
+      expect(await opacityAt(199)).toEqual([0, 0]);
+      const [layerDuringFade, spinnerBeforeFade] = await opacityAt(1200);
+      expect(layerDuringFade).toBeGreaterThan(0);
+      expect(layerDuringFade).toBeLessThan(1);
+      expect(spinnerBeforeFade).toBe(0);
+      expect(await opacityAt(2200)).toEqual([1, 0]);
+      const [, spinnerDuringFade] = await opacityAt(2450);
+      expect(spinnerDuringFade).toBeGreaterThan(0);
+      expect(spinnerDuringFade).toBeLessThan(1);
+      expect(await opacityAt(2700)).toEqual([1, 1]);
+
+      const previousOverlay = await overlay.elementHandle();
+      const replacementRequested = page.waitForRequest('**/second-load.zip');
+      await viewer.evaluate((el: Live2DViewer) => { el.archivePath = './second-load.zip'; });
+      await replacementRequested;
+      expect(await previousOverlay?.evaluate(layer => layer.isConnected)).toBe(false);
+      expect(await opacityAt(199)).toEqual([0, 0]);
+
+      second.resolve();
+      await expect(page.getByTestId('status')).toContainText(/Loaded/, { timeout: 15000 });
+      await expect(overlay).toHaveCount(0);
+    } finally {
+      first.resolve();
+      second.resolve();
+    }
+  });
+
   test('resumes a pending load after reconnect', async ({ page }) => {
     const viewer = await gotoViewer(page);
     let requests = 0;
@@ -109,14 +165,37 @@ test.describe('Core logic', () => {
     await expect(page.getByTestId('status')).toContainText(/Loaded/, { timeout: 15000 });
   });
 
-  test('motions can be selected', async ({ page }) => {
+  test('selected Cubism motion can be played, paused, and scrubbed', async ({ page }) => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
-    const motions = await viewer.evaluate((el: Live2DViewer) => el.motions);
-    expect(motions.length).toBeGreaterThan(0);
+    const bar = viewer.locator('stellar-playback-bar');
+    const slider = bar.getByRole('slider');
+    await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.selectedMotion)).toBe('0');
+    await expect(bar.getByRole('button', { name: 'Stop playback' })).toBeVisible();
+
     await viewer.getByTestId('motion-collection').getByTestId('tile-btn').nth(1).click();
-    const selectedMotion = await viewer.evaluate((el: Live2DViewer) => el.selectedMotion);
-    expect(Number.parseInt(selectedMotion)).toBe(1);
+    await expect.poll(() => viewer.evaluate((el: Live2DViewer) => el.selectedMotion)).toBe('1');
+    await expect.poll(() => slider.evaluate((el: HTMLInputElement) => el.valueAsNumber)).toBeGreaterThan(0);
+    await bar.getByRole('button', { name: 'Stop playback' }).click();
+
+    // Seeking must update the actual model pose as well as the slider.
+    const canvas = viewer.locator('canvas');
+    await slider.press('Home');
+    const start = await canvas.evaluate(async (el: HTMLCanvasElement) => {
+      // Allow Pixi to draw the pose at the start before capturing it.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return el.toDataURL();
+    });
+    await slider.press('End');
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).not.toBe(start);
+    await expect.poll(() => slider.evaluate((el: HTMLInputElement) => el.valueAsNumber - Number(el.max))).toBeCloseTo(0, 10);
+
+    const loop = bar.getByRole('button', { name: 'Loop playback' });
+    await expect(loop).toHaveAttribute('aria-pressed', 'true');
+    await loop.click();
+    await expect(loop).toHaveAttribute('aria-pressed', 'false');
+    await bar.getByRole('button', { name: 'Start playback' }).click();
+    await expect(bar.getByRole('button', { name: 'Stop playback' })).toBeVisible();
   });
 
   test('invalid archive doesn\'t load', async ({ page }) => {
