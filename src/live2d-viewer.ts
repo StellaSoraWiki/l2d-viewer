@@ -609,11 +609,7 @@ export class Live2DViewer extends LitElement {
     opening.style.height = `${frame.height}px`;
   }
 
-  private fitModel(
-    model: InstanceType<typeof Live2DModel>,
-    frame: FrameBounds,
-    panScale = 1,
-  ): void {
+  private fitModel(model: InstanceType<typeof Live2DModel>, frame: FrameBounds): void {
     model.scale.set(1);
     const bounds = model.getLocalBounds();
     model.pivot.set(
@@ -626,7 +622,7 @@ export class Live2DViewer extends LitElement {
     model.scale.set(scaleRatio);
     const position = getModelPosition(
       frame,
-      { x: this.panX * panScale, y: this.panY * panScale },
+      { x: this.panX, y: this.panY },
       scaleRatio,
     );
     model.position.set(position.x, position.y);
@@ -634,13 +630,7 @@ export class Live2DViewer extends LitElement {
 
   private renderModelForExport(target: ExportDimensions): void {
     if (this.currentModel) {
-      const previewFrame = this.getFrameBounds();
-      const exportScale = target.height / previewFrame.height;
-      this.fitModel(
-        this.currentModel,
-        { x: 0, y: 0, width: target.width, height: target.height },
-        exportScale,
-      );
+      this.fitModel(this.currentModel, { x: 0, y: 0, width: target.width, height: target.height });
     }
   }
 
