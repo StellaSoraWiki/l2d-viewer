@@ -128,10 +128,10 @@ export class StellarLayersPanel extends LitElement {
     return html`
       <stellar-list-item
         role="listitem"
-        .label=${layer.name}
         title=${layer.name}
         ?data-hidden-layer=${!layer.visible}
       >
+        <span slot="label">${layer.name}</span>
         <stellar-field
           slot="end"
           type="number"
