@@ -4,6 +4,35 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { CubismInternalModel, Live2DModel } from "untitled-pixi-live2d-engine/cubism";
 import { fixturePath, loadFixture } from "./helpers";
 
+test("keeps the Layers heading and slotted actions aligned in a narrow embed", async ({ page }) => {
+  await loadFixture(page);
+
+  const viewer = page.getByTestId("viewer");
+  await viewer.evaluate(el => { el.style.inlineSize = "280px"; });
+  await expect(viewer).toHaveCSS("inline-size", "280px");
+  const panel = viewer.locator("stellar-layers-panel");
+  const header = panel.locator("stellar-panel-header");
+  const heading = header.getByRole("heading", { name: "Layers" });
+  await expect(heading).toBeVisible();
+  await expect(header.getByRole("button")).toHaveCount(0);
+
+  await panel.evaluate(el => {
+    const action = document.createElement("button");
+    action.slot = "actions";
+    action.textContent = "Example action";
+    el.append(action);
+  });
+
+  const action = panel.getByRole("button", { name: "Example action" });
+  await expect(action).toBeVisible();
+  const headingBox = (await heading.boundingBox())!;
+  const actionBox = (await action.boundingBox())!;
+  const headerBox = (await header.boundingBox())!;
+  expect(headingBox.x + headingBox.width).toBeLessThan(actionBox.x);
+  expect(actionBox.x + actionBox.width).toBeCloseTo(headerBox.x + headerBox.width, 0);
+  expect(actionBox.y + actionBox.height / 2).toBeCloseTo(headingBox.y + headingBox.height / 2, 0);
+});
+
 test("edits the opacity and visibility of a paused Cubism layer", async ({ page }) => {
   await loadFixture(page);
 
