@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoViewer, loadFixture, fixturePath } from './helpers';
+import { gotoViewer, loadFixture, fixturePath, supportsWebMRecording } from './helpers';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -43,6 +43,7 @@ test.describe('Core logic', () => {
   test('stops recording during a load', async ({ page }) => {
     await loadFixture(page);
     const viewer = page.getByTestId('viewer');
+    test.skip(!await supportsWebMRecording(viewer.locator('canvas')), 'This browser cannot record a canvas to WebM');
     const release = Promise.withResolvers<void>();
     await page.route('**/recording.zip', async route => {
       await release.promise;

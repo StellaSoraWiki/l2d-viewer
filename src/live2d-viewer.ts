@@ -145,7 +145,6 @@ export class Live2DViewer extends LitElement {
   private overlayGraphics: Graphics | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private rootResizeObserver: ResizeObserver | null = null;
-  private recordedChunks: Blob[] = [];
   private isPanning: boolean = false;
   private abortController: AbortController = new AbortController();
   private readonly modelLoad = new ModelLoadRequest();
@@ -263,7 +262,6 @@ export class Live2DViewer extends LitElement {
 
     const app = new Application();
     const init = app.init({
-      resizeTo: this,
       resolution: this.getResolutionValue(),
       autoDensity: true,
       antialias: true,
@@ -276,6 +274,7 @@ export class Live2DViewer extends LitElement {
       }
       this.app = app;
       container.appendChild(app.canvas);
+      this.resizeRenderer();
       this.rootResizeObserver = new ResizeObserver(() => this.resizeRenderer());
       this.rootResizeObserver.observe(this);
     }).catch(error => {
@@ -513,8 +512,8 @@ export class Live2DViewer extends LitElement {
 
   private updateView(): void {
     if (this.isRecording) {
-      const target = this.getExportDimensions();
-      this.renderModelForExport(target.width, target.height);
+      const canvas = this.app?.canvas;
+      if (canvas) this.renderModelForExport(canvas.width, canvas.height);
     } else {
       this.fitModel();
     }
@@ -696,7 +695,7 @@ export class Live2DViewer extends LitElement {
   }
 
   async captureScreenshot(): Promise<void> {
-    if (this.modelLoad.pending || !this.app || !this.currentModel) return;
+    if (this.modelLoad.pending || !this.app || !this.currentModel || this.mediaRecorder) return;
     const target = this.getExportDimensions();
     const origW = this.clientWidth,
       origH = this.clientHeight,
@@ -742,49 +741,59 @@ export class Live2DViewer extends LitElement {
   }
 
   startRecording(): void {
-    if (this.modelLoad.pending || !this.app || !this.currentModel) return;
+    if (this.modelLoad.pending || !this.app || !this.currentModel || this.mediaRecorder) return;
+
+    const { canvas, renderer } = this.app;
+    const mimeType = typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function"
+      ? ["video/webm;codecs=vp9", "video/webm"].find(type => MediaRecorder.isTypeSupported(type))
+      : undefined;
+    if (!mimeType) {
+      this.statusMsg = "Video recording is unavailable";
+      return;
+    }
 
     const target = this.getExportDimensions();
-    if (this.overlayGraphics) this.overlayGraphics!.visible = false;
-
-    this.app.renderer.resolution = 1;
-    this.app.renderer.resize(target.width, target.height);
+    const chunks: Blob[] = [];
+    if (this.overlayGraphics) this.overlayGraphics.visible = false;
+    renderer.resolution = 1;
+    renderer.resize(target.width, target.height);
     this.renderModelForExport(target.width, target.height);
 
-    this.recordedChunks = [];
-    let mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-      ? "video/webm;codecs=vp9"
-      : "video/webm";
+    let stream: MediaStream | undefined;
+    let recorder: MediaRecorder;
+    try {
+      stream = canvas.captureStream(60);
+      recorder = new MediaRecorder(stream, { mimeType });
+      recorder.start();
+    } catch {
+      stream?.getTracks().forEach(track => track.stop());
+      if (this.overlayGraphics) this.overlayGraphics.visible = true;
+      this.resizeRenderer();
+      this.statusMsg = "Video recording is unavailable";
+      return;
+    }
 
-    this.mediaRecorder = new MediaRecorder(
-      this.app.canvas.captureStream(60),
-      { mimeType }
-    );
-    this.mediaRecorder.addEventListener("dataavailable", (e: BlobEvent) => {
-      if (e.data.size > 0) this.recordedChunks.push(e.data);
+    recorder.addEventListener("dataavailable", (e: BlobEvent) => {
+      if (e.data.size > 0) chunks.push(e.data);
     }, { signal: this.abortController.signal });
-    this.mediaRecorder.addEventListener("stop", () => {
-      const blob = new Blob(this.recordedChunks, { type: mimeType });
+    recorder.addEventListener("stop", () => {
+      recorder.stream.getTracks().forEach(track => track.stop());
+      this.mediaRecorder = null;
+      this.isRecording = false;
+      if (this.overlayGraphics) this.overlayGraphics.visible = true;
+      this.resizeRenderer();
+
+      const blob = new Blob(chunks, { type: mimeType });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `live2d-recording-${target.width}x${target.height}-${Date.now()}.webm`;
       a.click();
-
-      this.app!.renderer.resolution = this.getResolutionValue();
-      this.app!.renderer.resize(this.clientWidth, this.clientHeight);
-      if (this.overlayGraphics) this.overlayGraphics!.visible = true;
-      this.fitModel();
       this.statusMsg = "Video export complete!";
     }, { signal: this.abortController.signal });
 
-    this.abortController.signal.addEventListener("abort", () => {
-      try { if (this.mediaRecorder && this.mediaRecorder.state !== "inactive") this.mediaRecorder.stop(); } catch { }
-      try { this.mediaRecorder!.stream.getTracks().forEach((tr) => tr.stop()); } catch { }
-      this.mediaRecorder = null;
-      this.isRecording = false;
-    }, { once: true, signal: this.abortController.signal });
-    this.mediaRecorder.start();
+    this.mediaRecorder = recorder;
     this.isRecording = true;
+    this.resizeRenderer();
     this.statusMsg = `Recording video (${target.width}x${target.height})...`;
   }
 
@@ -946,7 +955,17 @@ export class Live2DViewer extends LitElement {
   }
 
   private resizeRenderer(): void {
-    if (!this.app || this.isRecording) return;
+    if (!this.app) return;
+    if (this.mediaRecorder) {
+      const canvas = this.app.canvas;
+      const visibleHeight = this.isSmallScreen()
+        ? this.renderRoot.querySelector("aside")!.getBoundingClientRect().top - this.getBoundingClientRect().top
+        : this.clientHeight;
+      const scale = Math.max(0, Math.min(this.clientWidth / canvas.width, visibleHeight / canvas.height));
+      canvas.style.width = `${canvas.width * scale}px`;
+      canvas.style.height = `${canvas.height * scale}px`;
+      return;
+    }
     this.app.renderer.resolution = this.getResolutionValue();
     this.app.renderer.resize(this.clientWidth, this.clientHeight);
     this.fitModel();

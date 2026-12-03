@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Live2DViewer } from '../../src/live2d-viewer';
-import { loadFixture } from './helpers';
+import { loadFixture, supportsWebMRecording } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await loadFixture(page);
@@ -30,9 +30,7 @@ test('recording preview fits after resize and preserves its capture resolution',
   const viewer = page.getByTestId('viewer');
   const canvas = viewer.locator('canvas');
   const original = await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]);
-  const canRecord = await canvas.evaluate((el: HTMLCanvasElement) =>
-    typeof MediaRecorder !== 'undefined' && typeof el.captureStream === 'function',
-  );
+  const canRecord = await supportsWebMRecording(canvas);
   await viewer.evaluate((el: Live2DViewer) => {
     el.exportResolution = '1080p';
     el.startRecording();

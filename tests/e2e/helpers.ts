@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -15,8 +15,15 @@ export async function gotoViewer(page: Page) {
 
 export async function loadFixture(page: Page, filePath = fixturePath) {
   await gotoViewer(page);
-  page.getByTestId('zip-input').setInputFiles(filePath);
+  await page.getByTestId('zip-input').setInputFiles(filePath);
   await expect(page.getByTestId('status')).toContainText(/Loaded|success/i, { timeout: 15000 });
+}
+
+export function supportsWebMRecording(canvas: Locator) {
+  return canvas.evaluate((el: HTMLCanvasElement) =>
+    typeof MediaRecorder !== 'undefined' && typeof el.captureStream === 'function' &&
+    ['video/webm;codecs=vp9', 'video/webm'].some(type => MediaRecorder.isTypeSupported(type)),
+  );
 }
 
 export async function dispatchPinchZoom(page: Page, scaleFactor = 1.5) {
