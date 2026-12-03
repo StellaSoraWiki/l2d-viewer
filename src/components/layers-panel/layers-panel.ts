@@ -11,6 +11,7 @@ import "../field/field.js";
 import "../icon-button/icon-button.js";
 import "../list-item/list-item.js";
 import "../list/list.js";
+import "../panel-header/panel-header.js";
 
 export type LayerChangeEvent = CustomEvent<LayerChange>;
 
@@ -94,7 +95,10 @@ export class StellarLayersPanel extends LitElement {
 
     return html`
       <section aria-labelledby="layers-heading">
-        <h2 id="layers-heading" part="heading">${msg("Layers", { id: "layers-heading" })}</h2>
+        <stellar-panel-header exportparts="header, actions">
+          <h2 id="layers-heading" part="heading">${msg("Layers", { id: "layers-heading" })}</h2>
+          <slot name="actions" slot="actions"></slot>
+        </stellar-panel-header>
         <stellar-list role="list" part="list">
           ${repeat(this.layers, layer => layer.id, layer => this.renderLayer(layer))}
         </stellar-list>
