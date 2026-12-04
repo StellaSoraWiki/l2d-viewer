@@ -62,6 +62,9 @@ test("edits the opacity and visibility of a paused Cubism layer", async ({ page 
   });
   const field = row.getByRole("spinbutton", { name: `Opacity percent for ${initial.name}` });
   const toggle = row.getByRole("button");
+  const label = row.locator('span[slot="label"]');
+  await expect(label).toHaveText(initial.name);
+  await expect(label).toBeVisible();
   await expect(field).toHaveValue("100");
   const fieldFrame = row.locator('[part="field"]');
   await expect(fieldFrame).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -92,14 +95,30 @@ test("edits the opacity and visibility of a paused Cubism layer", async ({ page 
   settings.FileReferences.DisplayInfo = "names.cdi3.json";
   files[settingsPath] = strToU8(JSON.stringify(settings));
   const namesPath = settingsPath.replace(/[^/]+$/, "names.cdi3.json");
-  files[namesPath] = strToU8(JSON.stringify({ Parts: [{ Id: initial.name, Name: "Named layer" }] }));
+  const name = "Named layer with a deliberately long display name";
+  files[namesPath] = strToU8(JSON.stringify({ Parts: [{ Id: initial.name, Name: name }] }));
+  await viewer.evaluate(el => { el.style.inlineSize = "240px"; });
   await page.getByTestId("zip-input").setInputFiles({
     name: "named-model.zip",
     mimeType: "application/zip",
     buffer: Buffer.from(zipSync(files)),
   });
-  await expect(page.getByTestId("status")).toContainText(/Loaded/);
-  await expect(panel.getByRole("spinbutton", { name: "Opacity percent for Named layer" })).toHaveValue("100");
+  const namedRow = panel.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: `Visibility for ${name}`, exact: true }),
+  });
+  const namedLabel = namedRow.locator('span[slot="label"]');
+  await expect(namedLabel).toHaveText(name, { timeout: 15000 });
+  await expect(namedLabel).toBeVisible();
+  await expect(namedRow.getByRole("spinbutton", { name: `Opacity percent for ${name}`, exact: true })).toHaveValue("100");
+  await expect(namedRow).toHaveAttribute("title", name);
+  await expect.poll(() => namedRow.evaluate(el => {
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+    const controls = el.shadowRoot!.querySelector<HTMLElement>('[part="end"]')!;
+    return label.clientWidth > 0
+      && label.scrollWidth > label.clientWidth
+      && label.getBoundingClientRect().right <= controls.getBoundingClientRect().left
+      && controls.getBoundingClientRect().right <= el.getBoundingClientRect().right;
+  })).toBe(true);
 });
 
 for (const width of [800, 360]) {
