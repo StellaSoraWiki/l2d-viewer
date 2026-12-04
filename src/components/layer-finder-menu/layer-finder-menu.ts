@@ -109,7 +109,7 @@ export class StellarLayerFinderMenu extends LitElement {
 
   private keydown(event: KeyboardEvent): void {
     if (event.key === "Tab") {
-      event.preventDefault();
+      // Move focus to the trigger before the browser continues tabbing.
       this.requestDismiss(true);
       return;
     }

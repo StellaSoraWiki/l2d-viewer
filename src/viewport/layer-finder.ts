@@ -32,7 +32,12 @@ export class LayerFinder {
   }
 
   down(event: PointerEvent): void {
-    if (this.choices || event.pointerType !== "touch" || this.touch) return;
+    if (this.choices || event.pointerType !== "touch") return;
+    if (!event.isPrimary) {
+      if (this.touch) this.cancelTouch(this.touch.id);
+      return;
+    }
+    if (this.touch) return;
     const point = { x: event.clientX, y: event.clientY };
     this.callbacks.preview(this.callbacks.hit(point)[0]);
     this.touch = { id: event.pointerId, origin: point, point, timer: this.startHold() };
@@ -61,7 +66,7 @@ export class LayerFinder {
         touch.origin = point;
         touch.timer = this.startHold();
       }
-    }
+    } else if (this.touch) return;
     const ids = this.hitsAt(point);
     this.callbacks.preview(this.cycleId ?? ids[0]);
   }
@@ -73,7 +78,7 @@ export class LayerFinder {
   }
 
   click(event: MouseEvent): void {
-    if (this.choices) return;
+    if (this.choices || this.touch) return;
     const ids = this.hitsAt({ x: event.clientX, y: event.clientY });
     if (this.callbacks.isCycleClick(event)) {
       const current = this.cycleId ? ids.indexOf(this.cycleId) : -1;

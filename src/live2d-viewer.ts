@@ -404,6 +404,9 @@ export class Live2DViewer extends LitElement {
         (container as HTMLElement).focus({ preventScroll: true });
         this.layerFinder.down(pe);
         if (pe.pointerType === "touch") {
+          // Suppress the compatibility mouse press on lift so it cannot steal
+          // focus from the choices opened during the hold.
+          pe.preventDefault();
           try { container.setPointerCapture(pe.pointerId); } catch { }
         }
         return;
@@ -685,13 +688,15 @@ export class Live2DViewer extends LitElement {
     this.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
     const activateCamera = (e: KeyboardEvent) => this.handleViewportKeydown(e);
     this.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (this.findingLayer && e.key === "Escape") {
+      if (e.defaultPrevented) return;
+      if (this.findingLayer && e.key === "Escape" &&
+        !e.composedPath().some(target => target instanceof HTMLDialogElement && target.open)) {
         e.preventDefault();
         e.stopPropagation();
         this.resetLayerFinder(true);
         return;
       }
-      if (e.defaultPrevented || this.finderChoices) return;
+      if (this.finderChoices) return;
       dispatchViewerKey(e, this.enableArrowKeyPan, {
         import: this.disableImportFile ? undefined : () => this.openImportFile(),
         record: () => { void this.toggleRecording(); },
