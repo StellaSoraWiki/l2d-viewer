@@ -303,6 +303,18 @@
   <source>Source code</source>
   <target>源代码</target>
 </trans-unit>
+<trans-unit id="layers-reset-label">
+  <source>Reset layers</source>
+  <target>重置图层</target>
+</trans-unit>
+<trans-unit id="layers-reset-heading">
+  <source>Reset layers?</source>
+  <target>重置图层？</target>
+</trans-unit>
+<trans-unit id="layers-reset-cancel">
+  <source>Cancel</source>
+  <target>取消</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

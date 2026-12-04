@@ -78,5 +78,8 @@
 'sf0cab2483f66aa2e': `Custom`,
 'sf63f420c2f01d37b': `Couldn’t save the screenshot`,
 'sfebb69bee8b5102d': `Source code`,
+'layers-reset-cancel': `Cancel`,
+'layers-reset-heading': `Reset layers?`,
+'layers-reset-label': `Reset layers`,
     };
   

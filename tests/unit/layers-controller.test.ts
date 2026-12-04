@@ -32,6 +32,16 @@ test("layer overrides affect Cubism evaluation without feeding back into motion 
   expect(() => core.update()).toThrow("Evaluation failed");
   expect([...opacities]).toEqual([0.75, 0.25]);
 
+  layers.apply({ id: "Body", visible: false });
+  expect(layers.reset()).toBe(true);
+  expect(layers.snapshot()).toEqual([
+    { id: "Body", name: "Body", opacity: 1, visible: true },
+    { id: "Hair", name: "Hair layer", opacity: 1, visible: true },
+  ]);
+  core.update();
+  expect(update).toHaveLastReturnedWith([0.75, 0.25]);
+  expect(layers.reset()).toBe(false);
+
   layers.dispose();
   expect(core.update).toBe(update);
 });

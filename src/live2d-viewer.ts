@@ -966,8 +966,18 @@ export class Live2DViewer extends LitElement {
   }
 
   private changeLayer(event: LayerChangeEvent): void {
+    if (this.modelLoad.pending || !this.layersController?.apply(event.detail)) return;
+    this.refreshLayers();
+  }
+
+  private resetLayers(): void {
+    if (this.modelLoad.pending || !this.layersController?.reset()) return;
+    this.refreshLayers();
+  }
+
+  private refreshLayers(): void {
     const model = this.currentModel;
-    if (!model || this.modelLoad.pending || !this.layersController?.apply(event.detail)) return;
+    if (!model || !this.layersController) return;
     this.layers = this.layersController.snapshot();
     if (!this.playbackController?.resample()) {
       model.internalModel.update(0, model.elapsedTime);
@@ -1650,6 +1660,7 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
     ?inert=${loading}
     .layers=${this.layers}
     @layer-change=${this.changeLayer}
+    @layers-reset=${this.resetLayers}
   ></stellar-layers-panel>
 `) : null}
 
