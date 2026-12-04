@@ -1,6 +1,6 @@
 {
   "name": "l2d-viewer",
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "type": "module",
   "description": "Live2D viewer web component",
   "repository": {
