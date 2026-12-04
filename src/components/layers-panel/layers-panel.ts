@@ -104,7 +104,6 @@ export class StellarLayersPanel extends LitElement {
 
     .visibility-toggle::part(button) {
       touch-action: none;
-      -webkit-user-select: none;
       user-select: none;
     }
 
