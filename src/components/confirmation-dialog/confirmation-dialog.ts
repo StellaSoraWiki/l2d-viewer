@@ -16,7 +16,7 @@ export class StellarConfirmationDialog extends LitElement {
       inline-size: 16rem;
       max-inline-size: calc(100% - 24px);
       max-block-size: calc(100% - 24px);
-      padding: 16px;
+      padding: 24px;
       border: 0;
       border-radius: var(--stellar-radius-base);
       background: var(--stellar-base);
@@ -36,15 +36,16 @@ export class StellarConfirmationDialog extends LitElement {
     }
 
     h1 {
-      margin: 0 0 16px;
+      margin: 0 0 24px;
       font-size: 1.375rem;
+      font-weight: 400;
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-end;
-      gap: 4px;
+      gap: 8px;
     }
   `;
 
