@@ -248,6 +248,32 @@ test.describe("stellar-field", () => {
     await expect(input).toHaveValue("40");
   });
 
+  test("touch scrubbing reaches both bounds on a narrow viewport", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Uses Chromium touch input");
+    await page.setViewportSize({ width: 320, height: 500 });
+    await page.evaluate(() => {
+      document.body.innerHTML = '<stellar-field style="display:block; margin-left: 180px; width: 120px" type="number" min="0" max="100" step="1" value="100" aria-label="Opacity"></stellar-field>';
+    });
+    const input = page.getByRole("spinbutton", { name: "Opacity" });
+    const frame = page.locator('stellar-field [part="field"]');
+    const box = (await frame.boundingBox())!;
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    const client = await page.context().newCDPSession(page);
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", position = x) =>
+      client.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: position, y }] });
+
+    await touch("touchStart");
+    await touch("touchMove", 1);
+    await expect(input).toHaveValue("0");
+    await touch("touchEnd");
+    await touch("touchStart");
+    await touch("touchMove", 319);
+    await expect(input).toHaveValue("100");
+    await touch("touchEnd");
+  });
+
   test("submits its value and participates in native validity", async ({ page }) => {
     await page.setContent(`
       <form id="form">
