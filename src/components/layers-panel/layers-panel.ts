@@ -81,9 +81,7 @@ export class StellarLayersPanel extends LitElement {
     }
 
     stellar-list-item[data-finder-highlight] {
-      background: color-mix(in oklab, var(--stellar-primary) 26%, transparent);
-      outline: 1px solid var(--stellar-primary);
-      outline-offset: -1px;
+      background: color-mix(in oklab, var(--stellar-primary) 30%, transparent);
     }
 
     stellar-list-item[data-hidden-layer] {
