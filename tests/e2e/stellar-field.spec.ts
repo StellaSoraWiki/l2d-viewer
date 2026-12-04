@@ -72,7 +72,7 @@ test.describe("stellar-field", () => {
   test("scrubs in steps and keeps the icon active while editing", async ({ page, hasTouch }) => {
     // Keep the navigated document so the browser can grant pointer capture.
     await page.evaluate(markup => { document.body.innerHTML = markup; }, `
-      <stellar-field aria-label="Amount" type="number" min="0" max="10" step="0.5" value="2" scrubbable>
+      <stellar-field aria-label="Amount" type="number" min="0" max="10" step="0.5" value="2">
         <span slot="start">#</span><span slot="end">%</span>
       </stellar-field>
     `);
@@ -80,6 +80,7 @@ test.describe("stellar-field", () => {
     const input = field.getByRole("spinbutton", { name: "Amount" });
     const frame = field.locator('[part="field"]');
     await frame.evaluate(element => {
+      Object.defineProperty(element, "requestPointerLock", { value: undefined });
       element.addEventListener("gotpointercapture", event => {
         if (event.target === element) element.setAttribute("data-captured-pointer", String(event.pointerId));
       });
@@ -143,6 +144,47 @@ test.describe("stellar-field", () => {
       await input.tap();
       await expect(input).toBeFocused();
     }
+  });
+
+  test("scrubs with relative movement under pointer lock and releases it", async ({ page, browserName, hasTouch }) => {
+    test.skip(browserName !== "chromium" || hasTouch, "Exercises native desktop Chromium pointer lock");
+    await page.evaluate(() => {
+      document.body.innerHTML = '<stellar-field type="number" value="20" aria-label="Amount"></stellar-field>';
+    });
+    const field = page.locator("stellar-field");
+    const input = field.getByRole("spinbutton");
+    const frame = field.locator('[part="field"]');
+    const box = (await input.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const isLocked = () => frame.evaluate(element => (element.getRootNode() as ShadowRoot).pointerLockElement === element);
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 12, y);
+    await expect.poll(isLocked).toBe(true);
+    await expect(input).toHaveValue("23");
+
+    // CDP positions its mouse in viewport coordinates. Supply a relative delta.
+    await frame.evaluate(element => {
+      const movement = new MouseEvent("mousemove", { buttons: 1 });
+      Object.defineProperty(movement, "movementX", { value: 40 });
+      element.dispatchEvent(movement);
+    });
+    await expect(input).toHaveValue("33");
+    await page.mouse.up();
+    await expect.poll(isLocked).toBe(false);
+    await expect(input).not.toBeFocused();
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 12, y);
+    await expect.poll(isLocked).toBe(true);
+    await page.evaluate(() => document.exitPointerLock());
+    await expect.poll(isLocked).toBe(false);
+    await page.mouse.move(x + 40, y);
+    await page.mouse.up();
+    await expect(input).toHaveValue("36");
   });
 
   test("scrubs compact opacity fields and leaves vertical touch scrolling native", async ({ page, browserName }) => {
