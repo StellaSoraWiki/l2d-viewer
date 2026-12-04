@@ -3,7 +3,10 @@ import { expect, test } from "@playwright/test";
 test.describe("stellar-field", () => {
   test.beforeEach(async ({ page }) => {
     const fixture = "/l2d-viewer/field-test";
-    await page.route(`**${fixture}`, route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+    await page.route(`**${fixture}`, route => route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">',
+    }));
     await page.goto(fixture);
     await page.addScriptTag({ type: "module", url: "/l2d-viewer/src/components/field/field.ts" });
   });
@@ -66,25 +69,44 @@ test.describe("stellar-field", () => {
     await expect(input).toHaveAttribute("step", "1");
   });
 
-  test("scrubs in steps and keeps the icon active while editing", async ({ page }) => {
-    await page.setContent(`
+  test("scrubs in steps and keeps the icon active while editing", async ({ page, hasTouch }) => {
+    // Keep the navigated document so the browser can grant pointer capture.
+    await page.evaluate(markup => { document.body.innerHTML = markup; }, `
       <stellar-field aria-label="Amount" type="number" min="0" max="10" step="0.5" value="2" scrubbable>
         <span slot="start">#</span><span slot="end">%</span>
       </stellar-field>
     `);
     const field = page.locator("stellar-field");
     const input = field.getByRole("spinbutton", { name: "Amount" });
+    const frame = field.locator('[part="field"]');
+    await frame.evaluate(element => {
+      element.addEventListener("gotpointercapture", event => {
+        if (event.target === element) element.setAttribute("data-captured-pointer", String(event.pointerId));
+      });
+      element.addEventListener("lostpointercapture", event => {
+        if (event.target === element) element.removeAttribute("data-captured-pointer");
+      });
+      (element.getRootNode() as ShadowRoot).host.addEventListener("change", () => element.toggleAttribute("data-changed", true));
+    });
     const box = (await input.boundingBox())!;
+    const frameBox = (await frame.boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
+
+    await page.keyboard.press("Tab");
+    await expect(input).toBeFocused();
+    await input.blur();
 
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 14, y);
+    await expect(frame).toHaveAttribute("data-captured-pointer", /\d+/);
     await expect(input).toHaveValue("3.5");
-    await page.mouse.move(x + 120, y);
+    await page.mouse.move(frameBox.x + frameBox.width + 40, y);
     await expect(input).toHaveValue("10");
     await page.mouse.up();
+    await expect(frame).not.toHaveAttribute("data-captured-pointer");
+    await expect(frame).toHaveAttribute("data-changed");
     await expect(input).not.toBeFocused();
 
     await field.locator('[slot="end"]').click();
@@ -103,14 +125,30 @@ test.describe("stellar-field", () => {
     await page.mouse.down();
     await page.mouse.move(icon.x + icon.width / 2 - 10, y);
     await expect(input).toHaveValue("8.5");
+    await frame.evaluate(element => {
+      element.removeAttribute("data-changed");
+      element.releasePointerCapture(Number(element.getAttribute("data-captured-pointer")));
+    });
+    await page.mouse.move(x, y);
+    await expect(frame).not.toHaveAttribute("data-captured-pointer");
+    await expect(frame).toHaveAttribute("data-changed");
+    await expect(input).toHaveValue("8.5");
     await page.mouse.up();
     await expect(input).toBeFocused();
+    await input.blur();
+    await input.click();
+    await expect(input).toBeFocused();
+    if (hasTouch) {
+      await input.blur();
+      await input.tap();
+      await expect(input).toBeFocused();
+    }
   });
 
   test("scrubs compact opacity fields and leaves vertical touch scrolling native", async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "Uses Chromium touch input");
     await page.addScriptTag({ type: "module", url: "/l2d-viewer/src/components/layers-panel/layers-panel.ts" });
-    await page.setContent(`
+    await page.evaluate(markup => { document.body.innerHTML = markup; }, `
       <div style="width: 280px; height: 180px; overflow: auto">
         <stellar-layers-panel></stellar-layers-panel>
         <div style="height: 500px"></div>
@@ -126,6 +164,15 @@ test.describe("stellar-field", () => {
       });
     });
     const input = panel.getByRole("spinbutton", { name: "Opacity percent for Layer" });
+    const frame = panel.locator('[part="field"]');
+    await frame.evaluate(element => {
+      element.addEventListener("pointercancel", event => {
+        if (event.target === element) element.toggleAttribute("data-pointer-canceled", true);
+      });
+      element.addEventListener("lostpointercapture", event => {
+        if (event.target === element) element.toggleAttribute("data-capture-lost", true);
+      });
+    });
     await expect(input).toHaveValue("50");
     const icon = (await panel.locator(".opacity-icon").boundingBox())!;
     const x = Math.round(icon.x + icon.width / 2);
@@ -140,6 +187,7 @@ test.describe("stellar-field", () => {
     await expect(input).toHaveValue("40");
     await expect(page.locator("output")).toHaveText("0.4");
     await touch("touchEnd");
+    await expect(frame).toHaveAttribute("data-capture-lost");
     await expect(input).not.toBeFocused();
 
     await touch("touchStart");
@@ -147,10 +195,13 @@ test.describe("stellar-field", () => {
     await expect(input).toBeFocused();
     await input.blur();
 
+    await frame.evaluate(element => element.removeAttribute("data-capture-lost"));
     await touch("touchStart");
     await touch("touchMove", 4, -20);
     await touch("touchMove", 4, -45);
     await touch("touchEnd");
+    await expect(frame).toHaveAttribute("data-pointer-canceled");
+    await expect(frame).toHaveAttribute("data-capture-lost");
     await expect.poll(() => panel.evaluate(element => element.parentElement!.scrollTop)).toBeGreaterThan(0);
     await expect(input).toHaveValue("40");
   });

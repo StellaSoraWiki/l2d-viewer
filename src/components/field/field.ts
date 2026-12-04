@@ -15,7 +15,6 @@ interface ScrubGesture {
   startY: number;
   startValue: string;
   stepper: HTMLInputElement;
-  listeners: AbortController;
   axis?: "horizontal" | "vertical";
 }
 
@@ -139,7 +138,6 @@ export class StellarField extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.scrubGesture?.listeners.abort();
     this.scrubGesture = undefined;
     this.suppressPointerClick = false;
   }
@@ -210,30 +208,26 @@ export class StellarField extends LitElement {
     // A focused input keeps its native caret and selection behavior.
     if (input.matches(":focus") && event.composedPath().includes(input)) return;
 
+    // Capture on the shared frame, which stays mounted when the value updates.
+    const frame = event.currentTarget as HTMLElement;
+    frame.setPointerCapture(event.pointerId);
+    if (!frame.hasPointerCapture(event.pointerId)) return;
+
     // Use native stepping against the starting value on each move.
     const stepper = input.cloneNode() as HTMLInputElement;
     if (stepper.step.toLowerCase() === "any") stepper.step = "1";
-    const listeners = new AbortController();
     this.scrubGesture = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       startValue: input.value,
       stepper,
-      listeners,
     };
-    // Defer focus until click so a drag does not enter text editing.
+    // Defer focus until the gesture resolves as a click or tap.
     event.preventDefault();
-    const target = event.target as Element;
-    target.setPointerCapture(event.pointerId);
-    // Track on the document as capture can fail on native input surfaces.
-    const options = { signal: listeners.signal, capture: true };
-    this.ownerDocument.addEventListener("pointermove", this.moveScrub, options);
-    this.ownerDocument.addEventListener("pointerup", this.endScrub, options);
-    this.ownerDocument.addEventListener("pointercancel", this.endScrub, options);
   }
 
-  private moveScrub = (event: PointerEvent): void => {
+  private moveScrub(event: PointerEvent): void {
     const gesture = this.scrubGesture;
     if (!gesture || gesture.pointerId !== event.pointerId || !this.canScrub) return;
 
@@ -258,17 +252,19 @@ export class StellarField extends LitElement {
     this.inputElement.value = stepper.value;
     this.inputElement.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     this.dispatchEvent(new Event("scrub", { bubbles: true, composed: true }));
-  };
+  }
 
-  private endScrub = (event: PointerEvent): void => {
+  private endScrub(event: PointerEvent): void {
     const gesture = this.scrubGesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    gesture.listeners.abort();
+    if (!gesture || gesture.pointerId !== event.pointerId || event.target !== event.currentTarget) return;
     this.scrubGesture = undefined;
     if (gesture.axis === "horizontal" && this.inputElement.value !== gesture.startValue) {
       this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    } else if (!gesture.axis && event.type === "pointerup" && event.pointerType === "touch" && this.canScrub) {
+      // A touch tap can end without a follow-up click.
+      this.focus();
     }
-  };
+  }
 
   private handleFieldClick(event: MouseEvent): void {
     if (!this.canScrub) return;
@@ -405,6 +401,9 @@ export class StellarField extends LitElement {
         part="field"
         ?data-scrubbable=${this.canScrub}
         @pointerdown=${this.startScrub}
+        @pointermove=${this.moveScrub}
+        @pointerup=${this.endScrub}
+        @pointercancel=${this.endScrub}
         @lostpointercapture=${this.endScrub}
         @click=${this.handleFieldClick}
       >
