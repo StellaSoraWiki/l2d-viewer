@@ -11,6 +11,9 @@
     export const templates = {
       'background-custom': `自定义`,
 'credits-based-on': html`基于 <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D 查看器</a>`,
+'layer-finder-action': `在视口中查找图层`,
+'layer-finder-choices': `此处的图层`,
+'layer-finder-cycle': `循环选择指针下的图层`,
 'layer-opacity': str`${0}的不透明度（百分比）`,
 'layer-visibility': str`${0}的可见性`,
 'layers-heading': `图层`,
@@ -78,5 +81,18 @@
 'sf0cab2483f66aa2e': `自定义`,
 'sf63f420c2f01d37b': `无法保存屏幕截图`,
 'sfebb69bee8b5102d': `源代码`,
+'s236ae937cbcd6a39': `放大`,
+'s4c2d0cfb7b2ad46f': `点击`,
+'s507c76c1ae495405': `向左平移`,
+'s78bd3b43bc2cb129': `向上平移`,
+'s8af61807443f32a4': `操作`,
+'sa63f747f2ccbc530': `向下平移`,
+'sc65ea2cf2f21a13a': `缩小`,
+'sf141fba79169339e': `向右平移`,
+'sffe658769ef2043a': `切换录制`,
+'layers-reset-cancel': `取消`,
+'layers-reset-heading': `重置图层？`,
+'layers-reset-label': `重置图层`,
+'layer-preview-toggle': `悬停时高亮图层`,
     };
   

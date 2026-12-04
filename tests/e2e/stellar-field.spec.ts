@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test.describe("stellar-field", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/");
+    const fixture = "/l2d-viewer/field-test";
+    await page.route(`**${fixture}`, route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+    await page.goto(fixture);
     await page.addScriptTag({ type: "module", url: "/l2d-viewer/src/components/field/field.ts" });
   });
 
@@ -62,6 +64,95 @@ test.describe("stellar-field", () => {
     await expect(input).toHaveAttribute("min", "1");
     await expect(input).toHaveAttribute("max", "10");
     await expect(input).toHaveAttribute("step", "1");
+  });
+
+  test("scrubs in steps and keeps the icon active while editing", async ({ page }) => {
+    await page.setContent(`
+      <stellar-field aria-label="Amount" type="number" min="0" max="10" step="0.5" value="2" scrubbable>
+        <span slot="start">#</span><span slot="end">%</span>
+      </stellar-field>
+    `);
+    const field = page.locator("stellar-field");
+    const input = field.getByRole("spinbutton", { name: "Amount" });
+    const box = (await input.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 14, y);
+    await expect(input).toHaveValue("3.5");
+    await page.mouse.move(x + 120, y);
+    await expect(input).toHaveValue("10");
+    await page.mouse.up();
+    await expect(input).not.toBeFocused();
+
+    await field.locator('[slot="end"]').click();
+    await expect(input).toBeFocused();
+    await input.press("ArrowDown");
+    await expect(input).toHaveValue("9.5");
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 20, y);
+    await page.mouse.up();
+    await expect(input).toHaveValue("9.5");
+
+    const icon = (await field.locator('[slot="start"]').boundingBox())!;
+    await page.mouse.move(icon.x + icon.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(icon.x + icon.width / 2 - 10, y);
+    await expect(input).toHaveValue("8.5");
+    await page.mouse.up();
+    await expect(input).toBeFocused();
+  });
+
+  test("scrubs compact opacity fields and leaves vertical touch scrolling native", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Uses Chromium touch input");
+    await page.addScriptTag({ type: "module", url: "/l2d-viewer/src/components/layers-panel/layers-panel.ts" });
+    await page.setContent(`
+      <div style="width: 280px; height: 180px; overflow: auto">
+        <stellar-layers-panel></stellar-layers-panel>
+        <div style="height: 500px"></div>
+      </div>
+      <output></output>
+    `);
+    const panel = page.locator("stellar-layers-panel");
+    await panel.evaluate(async (element) => {
+      await customElements.whenDefined("stellar-layers-panel");
+      Object.assign(element, { layers: [{ id: "layer", name: "Layer", opacity: 0.5, visible: true }] });
+      element.addEventListener("layer-change", (event) => {
+        document.querySelector("output")!.value = String((event as CustomEvent).detail.opacity);
+      });
+    });
+    const input = panel.getByRole("spinbutton", { name: "Opacity percent for Layer" });
+    await expect(input).toHaveValue("50");
+    const icon = (await panel.locator(".opacity-icon").boundingBox())!;
+    const x = Math.round(icon.x + icon.width / 2);
+    const y = Math.round(icon.y + icon.height / 2);
+    const client = await page.context().newCDPSession(page);
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", dx = 0, dy = 0) =>
+      client.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x + dx, y: y + dy }] });
+
+    await touch("touchStart");
+    await touch("touchMove", -40);
+    await expect(input).toHaveValue("40");
+    await expect(page.locator("output")).toHaveText("0.4");
+    await touch("touchEnd");
+    await expect(input).not.toBeFocused();
+
+    await touch("touchStart");
+    await touch("touchEnd");
+    await expect(input).toBeFocused();
+    await input.blur();
+
+    await touch("touchStart");
+    await touch("touchMove", 4, -20);
+    await touch("touchMove", 4, -45);
+    await touch("touchEnd");
+    await expect.poll(() => panel.evaluate(element => element.parentElement!.scrollTop)).toBeGreaterThan(0);
+    await expect(input).toHaveValue("40");
   });
 
   test("submits its value and participates in native validity", async ({ page }) => {

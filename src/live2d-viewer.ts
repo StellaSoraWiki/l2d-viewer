@@ -1,11 +1,12 @@
 import { LitElement, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
 import { CubismInternalModel, Live2DModel, Live2DPlugin } from "untitled-pixi-live2d-engine/cubism";
-import { Maximize, Minimize, MoveHorizontal, MoveVertical, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
+import { Maximize, Minimize, MoveHorizontal, MoveVertical, ScanSearch, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
 
 import { configureLocalization, localized, msg, str } from '@lit/localize';
 import { sourceLocale, targetLocales } from './generated/locale-codes.js';
@@ -13,6 +14,9 @@ import { sourceLocale, targetLocales } from './generated/locale-codes.js';
 import { destroyModel, loadArchiveModel } from "./loading/archive-model.js";
 import { ModelLoadRequest } from "./loading/model-load-request.js";
 import { loadPartNames } from "./loading/part-names.js";
+import { LayerHitTest } from "./model/layer-hit-test.js";
+import { LayerFinder } from "./viewport/layer-finder.js";
+import type { FinderChoices } from "./viewport/layer-finder.js";
 import { LayersController } from "./model/layers-controller.js";
 import type { ModelLayer } from "./model/layers-controller.js";
 import { live2DViewerStyles } from "./styles/live2d-viewer-styles.js";
@@ -33,8 +37,11 @@ import "./components/tile-grid/tile-grid.js";
 import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/layers-panel/layers-panel.js";
-import type { LayerChangeEvent } from "./components/layers-panel/layers-panel.js";
+import type { LayerChangeEvent, LayerPreviewIntentEvent } from "./components/layers-panel/layers-panel.js";
+import "./components/layer-finder-menu/layer-finder-menu.js";
 
+import { installLayerPreview } from "./viewport/layer-preview.js";
+import { LayerPreviewSelection } from "./viewport/layer-preview-selection.js";
 import { applyBackground, BackgroundPreference } from "./viewport/background.js";
 import {
   clampScale,
@@ -50,6 +57,19 @@ import {
   getPinchTransform,
 } from "./viewport/pointer-gesture-state.js";
 import type { PinchGesture } from "./viewport/pointer-gesture-state.js";
+
+import {
+  dispatchViewerKey,
+  cycleLayerBinding,
+  matchesShortcut,
+  getCameraKeyDelta,
+  getShortcutHint,
+} from "./shortcuts/viewer-shortcuts.js";
+import type { ViewerShortcutId } from "./shortcuts/viewer-shortcuts.js";
+
+function renderShortcutHint(id: ViewerShortcutId, part?: string) {
+  return getShortcutHint(id).map(key => html`<kbd part=${ifDefined(part)}>${key}</kbd>`);
+}
 
 export const { getLocale, setLocale } = configureLocalization({
   sourceLocale,
@@ -84,13 +104,6 @@ interface ExportDimensions {
 interface TouchPoint {
   x: number;
   y: number;
-}
-
-function isEditingField(event: KeyboardEvent): boolean {
-  return event.composedPath().some(target =>
-    target instanceof HTMLElement &&
-    (target.matches("input, textarea, select") || target.isContentEditable)
-  );
 }
 
 function syncLocale(): void {
@@ -167,6 +180,23 @@ export class Live2DViewer extends LitElement {
   private playbackSelection?: { group: string; value: string };
   private layersController?: LayersController;
   @state() private layers: readonly ModelLayer[] = [];
+  @state() private layerPreviewEnabled = false;
+  @state() private previewLayerId?: string;
+  @state() private heldPreviewLayerId?: string;
+  private readonly layerPreview = new LayerPreviewSelection();
+  private renderingExport = false;
+  @state() private findingLayer = false;
+  @state() private finderRow?: string;
+  @state() private finderChoices?: FinderChoices;
+  private finderHighlightTimer?: ReturnType<typeof setTimeout>;
+  private readonly layerHitTest = new LayerHitTest();
+  private readonly layerFinder = new LayerFinder({
+    hit: ({ x, y }) => this.layerHits(x, y),
+    preview: id => this.showFinderRow(id),
+    finish: id => this.finishLayerFinder(id),
+    open: choices => { void this.openFinderChoices(choices); },
+    isCycleClick: event => matchesShortcut(cycleLayerBinding, event),
+  });
   private readonly backgroundPreference = new BackgroundPreference();
   private currentModel: InstanceType<typeof Live2DModel> | null = null;
   private currentModelJson: Record<string, unknown> & { FileReferences?: { Motions?: Record<string, { File?: string }[]>; Expressions?: { Name?: string; File?: string }[]; DisplayInfo?: unknown } } | null = null;
@@ -250,6 +280,7 @@ export class Live2DViewer extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.resetLayerFinder();
     this.viewportPressedKeys.clear();
     this.stopKeyLoop();
     this.abortController.abort();
@@ -275,6 +306,7 @@ export class Live2DViewer extends LitElement {
     this.resetPlayback();
     this.layersController?.dispose();
     this.layersController = undefined;
+    this.clearLayerPreview();
     if (this.rootResizeObserver) {
       this.rootResizeObserver.disconnect();
       this.rootResizeObserver = null;
@@ -375,7 +407,15 @@ export class Live2DViewer extends LitElement {
     container.addEventListener("pointerdown", (e: Event) => {
       if (this.modelLoad.pending) return;
       const pe = e as PointerEvent;
-      if (pe.button !== 0 && pe.pointerType === "mouse") return;
+      if (pe.button !== 0 && (pe.pointerType === "mouse" || this.findingLayer)) return;
+      if (this.findingLayer) {
+        (container as HTMLElement).focus({ preventScroll: true });
+        this.layerFinder.down(pe);
+        if (pe.pointerType === "touch") {
+          try { container.setPointerCapture(pe.pointerId); } catch { }
+        }
+        return;
+      }
       if (this.ignoredPointerIds.has(pe.pointerId)) return;
       if (this.touchPointers.size >= 2) {
         this.ignoredPointerIds.add(pe.pointerId);
@@ -412,6 +452,10 @@ export class Live2DViewer extends LitElement {
       if (this.modelLoad.pending) return;
       const pe = e as PointerEvent;
       if (this.ignoredPointerIds.has(pe.pointerId)) return;
+      if (this.findingLayer) {
+        this.layerFinder.move(pe);
+        return;
+      }
       if (!this.touchPointers.has(pe.pointerId)) return;
       this.touchPointers.set(pe.pointerId, {
         x: pe.clientX,
@@ -467,6 +511,10 @@ export class Live2DViewer extends LitElement {
         try { container.releasePointerCapture(pe.pointerId); } catch { }
         return;
       }
+      if (this.findingLayer) {
+        if (pe.type === "pointercancel") this.layerFinder.cancelTouch(pe.pointerId);
+        else if (pe.pointerType === "touch") this.layerFinder.up(pe);
+      }
       this.touchPointers.delete(pe.pointerId);
       if (this.touchPointers.size < 2) this.initialPinch = null;
       if (this.touchPointers.size === 1) {
@@ -484,8 +532,87 @@ export class Live2DViewer extends LitElement {
       } catch { }
     };
 
+    container.addEventListener("click", event => {
+      const click = event as PointerEvent;
+      if (this.findingLayer && click.pointerType !== "touch" && click.detail > 0) {
+        this.layerFinder.click(click);
+      }
+    }, { signal: this.abortController.signal });
     container.addEventListener("pointerup", stopPointer, { signal: this.abortController.signal });
     container.addEventListener("pointercancel", stopPointer, { signal: this.abortController.signal });
+    container.addEventListener("lostpointercapture", event => {
+      this.layerFinder.cancelTouch((event as PointerEvent).pointerId);
+    }, { signal: this.abortController.signal });
+    container.addEventListener("pointerleave", () => {
+      if (this.findingLayer) this.layerFinder.leave();
+    }, { signal: this.abortController.signal });
+    container.addEventListener("contextmenu", event => {
+      if (this.findingLayer) event.preventDefault();
+    }, { signal: this.abortController.signal });
+  }
+
+  private layerHits(x: number, y: number): string[] {
+    const model = this.currentModel;
+    const app = this.app;
+    if (!app || !(model?.internalModel instanceof CubismInternalModel)) return [];
+    const viewport = this.renderRoot.querySelector("#viewport")!.getBoundingClientRect();
+    if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.top + this.getVisibleViewportSize().height) return [];
+    return this.layerHitTest.at(model as Live2DModel<CubismInternalModel>, app.canvas, app.renderer.screen, x, y);
+  }
+
+  private toggleLayerFinder(): void {
+    const arm = !this.findingLayer;
+    this.resetLayerFinder();
+    if (!arm) return;
+    this.handleViewportBlur();
+    this.touchPointers.clear();
+    this.initialPinch = null;
+    this.isPanning = false;
+    this.findingLayer = true;
+  }
+
+  private resetLayerFinder(restoreFocus = false): void {
+    const hadChoices = !!this.finderChoices;
+    this.layerFinder.reset();
+    this.findingLayer = false;
+    this.finderChoices = undefined;
+    clearTimeout(this.finderHighlightTimer);
+    this.finderRow = undefined;
+    if (restoreFocus && hadChoices) {
+      this.renderRoot.querySelector<HTMLElement>("#layer-finder-action")?.focus({ preventScroll: true });
+    }
+  }
+
+  private showFinderRow(id?: string): void {
+    if (this.finderRow === id) return;
+    this.finderRow = id;
+    if (!id) return;
+    const panel = this.renderRoot.querySelector("stellar-layers-panel");
+    const controls = this.renderRoot.querySelector("aside");
+    if (!panel || !controls) return;
+    const visible = controls.getBoundingClientRect();
+    const section = panel.getBoundingClientRect();
+    const top = visible.top + controls.clientTop;
+    const bottom = top + controls.clientHeight;
+    if (section.top < top) controls.scrollTop += section.top - top;
+    else if (section.bottom > bottom) controls.scrollTop += section.bottom - bottom;
+    panel.centerLayer(id);
+  }
+
+  private finishLayerFinder(id?: string, restoreFocus = false): void {
+    const alreadyCentered = this.finderRow === id;
+    this.resetLayerFinder(restoreFocus);
+    if (alreadyCentered) this.finderRow = id;
+    else this.showFinderRow(id);
+    if (id) this.finderHighlightTimer = setTimeout(() => { this.finderRow = undefined; }, 750);
+  }
+
+  private async openFinderChoices(choices: FinderChoices): Promise<void> {
+    this.finderChoices = choices;
+    await this.updateComplete;
+    if (this.finderChoices !== choices) return;
+    const menu = this.renderRoot.querySelector("stellar-layer-finder-menu");
+    await menu?.show(choices.x, choices.y, this.renderRoot.querySelector("#layer-finder-action"));
   }
 
   private setupZoomListeners(): void {
@@ -498,6 +625,7 @@ export class Live2DViewer extends LitElement {
         if (this.modelLoad.pending) return;
         const we = e as WheelEvent;
         we.preventDefault();
+        if (this.findingLayer) return;
         const rect = this.getBoundingClientRect();
         const cursorX = we.clientX - rect.left;
         const cursorY = we.clientY - rect.top;
@@ -554,31 +682,36 @@ export class Live2DViewer extends LitElement {
     }
   }
 
+  private openImportFile(): void {
+    this.shadowRoot?.querySelector<HTMLInputElement>("#zipInput")?.click();
+  }
+
   private setupKeyboardShortcuts(): void {
-    this.addEventListener("keydown", (e: KeyboardEvent) => this.handleViewportKeydown(e), { signal: this.abortController.signal });
     this.addEventListener("keyup", (e: KeyboardEvent) => this.handleViewportKeyup(e), { signal: this.abortController.signal });
     window.addEventListener("keyup", (e: KeyboardEvent) => this.handleViewportKeyup(e), { signal: this.abortController.signal });
     window.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
     this.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
+    const activateCamera = (e: KeyboardEvent) => this.handleViewportKeydown(e);
     this.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (isEditingField(e)) return;
-
-      const key = e.key.toLowerCase();
-      if (key === "i") {
-        if (this.disableImportFile) return;
+      if (this.findingLayer && e.key === "Escape") {
         e.preventDefault();
-        (this.shadowRoot?.querySelector("#zipInput") as HTMLInputElement)?.click();
-      } else if (key === "r") {
-        e.preventDefault();
-        this.toggleRecording();
-      } else if (key === "e") {
-        e.preventDefault();
-        this.captureScreenshot();
-      } else if (key === "f") {
-        e.preventDefault();
-        this.toggleFullscreen();
+        e.stopPropagation();
+        this.resetLayerFinder(true);
+        return;
       }
+      if (e.defaultPrevented || this.finderChoices) return;
+      dispatchViewerKey(e, this.enableArrowKeyPan, {
+        import: this.disableImportFile ? undefined : () => this.openImportFile(),
+        record: () => { void this.toggleRecording(); },
+        screenshot: () => { void this.captureScreenshot(); },
+        fullscreen: () => { void this.toggleFullscreen(); },
+        panUp: activateCamera,
+        panLeft: activateCamera,
+        panDown: activateCamera,
+        panRight: activateCamera,
+        zoomIn: activateCamera,
+        zoomOut: activateCamera,
+      });
     }, { signal: this.abortController.signal });
   }
 
@@ -693,7 +826,12 @@ export class Live2DViewer extends LitElement {
     renderer.resolution = 1;
     renderer.resize(target.width, target.height);
     this.renderModelForExport(target);
-    this.app.render();
+    this.renderingExport = true;
+    try {
+      this.app.render();
+    } finally {
+      this.renderingExport = false;
+    }
   }
 
   async captureScreenshot(): Promise<void> {
@@ -797,9 +935,11 @@ export class Live2DViewer extends LitElement {
     load: (signal: AbortSignal) => Promise<void>,
     restoreOnFailure = false,
   ): Promise<void> {
+    this.resetLayerFinder();
     this.pendingModelLoad = load;
     const signal = this.modelLoad.begin();
     this.handleViewportBlur();
+    this.clearLayerPreview();
     this.statusMsg = "";
     this.requestUpdate();
     try {
@@ -902,6 +1042,12 @@ export class Live2DViewer extends LitElement {
         ? new LayersController(internal.coreModel.getModel(), partNames, source === this.lastModelSource ? this.layers : [])
         : undefined;
       this.layers = this.layersController?.snapshot() ?? [];
+      this.clearLayerPreview();
+      if (internal instanceof CubismInternalModel) {
+        installLayerPreview(internal, () =>
+          this.renderingExport || this.mediaRecorder ? undefined : this.previewLayerId,
+        );
+      }
       this.currentModel = candidate;
       this.updateFramingOverlay();
       candidate = null;
@@ -965,9 +1111,37 @@ export class Live2DViewer extends LitElement {
     bar.playing = playing;
   }
 
+  private clearLayerPreview(): void {
+    this.layerPreview.clear();
+    this.previewLayerId = undefined;
+    this.heldPreviewLayerId = undefined;
+  }
+
+  private toggleLayerPreview(): void {
+    this.layerPreviewEnabled = !this.layerPreviewEnabled;
+    if (!this.layerPreviewEnabled) this.clearLayerPreview();
+  }
+
+  private updateLayerPreview(event: LayerPreviewIntentEvent): void {
+    if (!this.layerPreviewEnabled || this.modelLoad.pending) return;
+    this.layerPreview.apply(event.detail);
+    this.previewLayerId = this.layerPreview.id;
+    this.heldPreviewLayerId = this.layerPreview.heldId;
+  }
+
   private changeLayer(event: LayerChangeEvent): void {
+    if (this.modelLoad.pending || !this.layersController?.apply(event.detail)) return;
+    this.refreshLayers();
+  }
+
+  private resetLayers(): void {
+    if (this.modelLoad.pending || !this.layersController?.reset()) return;
+    this.refreshLayers();
+  }
+
+  private refreshLayers(): void {
     const model = this.currentModel;
-    if (!model || this.modelLoad.pending || !this.layersController?.apply(event.detail)) return;
+    if (!model || !this.layersController) return;
     this.layers = this.layersController.snapshot();
     if (!this.playbackController?.resample()) {
       model.internalModel.update(0, model.elapsedTime);
@@ -1152,29 +1326,9 @@ export class Live2DViewer extends LitElement {
     }
   }
 
-  private isViewportControlKey(code: string): boolean {
-    return (
-      (this.enableArrowKeyPan && (code === "ArrowUp" ||
-        code === "ArrowDown" ||
-        code === "ArrowLeft" ||
-        code === "ArrowRight")) ||
-      code === "KeyW" ||
-      code === "KeyA" ||
-      code === "KeyS" ||
-      code === "KeyD" ||
-      code === "Minus" ||
-      code === "Equal" ||
-      code === "NumpadSubtract" ||
-      code === "NumpadAdd"
-    );
-  }
-
-  private handleViewportKeydown(e: KeyboardEvent): void {
-    if (this.modelLoad.pending || !this.isViewportControlKey(e.code)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (this.playbackBar && e.composedPath().includes(this.playbackBar)) return;
-    if (isEditingField(e)) return;
-    e.preventDefault();
+  private handleViewportKeydown(e: KeyboardEvent): false | void {
+    if (this.findingLayer || this.modelLoad.pending) return false;
+    if (this.playbackBar && e.composedPath().includes(this.playbackBar)) return false;
     const isFirstPress = !this.viewportPressedKeys.has(e.code);
     this.viewportPressedKeys.add(e.code);
     if (isFirstPress && this.viewportPressedKeys.size === 1) {
@@ -1231,21 +1385,9 @@ export class Live2DViewer extends LitElement {
 
   private tickPressedKeys(dt: number = 16.6): void {
     if (this.viewportPressedKeys.size === 0) return;
-    let deltaX = 0;
-    let deltaY = 0;
-    let deltaZ = 0;
-    if (this.enableArrowKeyPan) {
-      if (this.viewportPressedKeys.has("ArrowUp")) deltaY += 1;
-      if (this.viewportPressedKeys.has("ArrowDown")) deltaY -= 1;
-      if (this.viewportPressedKeys.has("ArrowLeft")) deltaX -= 1;
-      if (this.viewportPressedKeys.has("ArrowRight")) deltaX += 1;
-    }
-    if (this.viewportPressedKeys.has("KeyW")) deltaY += 1;
-    if (this.viewportPressedKeys.has("KeyS")) deltaY -= 1;
-    if (this.viewportPressedKeys.has("KeyA")) deltaX -= 1;
-    if (this.viewportPressedKeys.has("KeyD")) deltaX += 1;
-    if (this.viewportPressedKeys.has("Minus") || this.viewportPressedKeys.has("NumpadSubtract")) deltaZ += 1;
-    if (this.viewportPressedKeys.has("Equal") || this.viewportPressedKeys.has("NumpadAdd")) deltaZ -= 1;
+    const [x, y, deltaZ] = getCameraKeyDelta(this.viewportPressedKeys, this.enableArrowKeyPan);
+    let deltaX = x;
+    let deltaY = y;
 
     if (deltaX === 0 && deltaY === 0 && deltaZ === 0) return;
 
@@ -1329,7 +1471,7 @@ export class Live2DViewer extends LitElement {
     const loadSignal = this.modelLoad.signal;
     const loading = loadSignal !== null;
     return html`
-      <section id="viewport" part="viewport" data-testid="viewport" ?inert=${loading} autofocus tabindex="0">
+      <section id="viewport" part="viewport" data-testid="viewport" ?data-finding-layer=${this.findingLayer} ?inert=${loading} autofocus tabindex="0">
         <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
       </section>
 
@@ -1356,11 +1498,9 @@ export class Live2DViewer extends LitElement {
             part="button import-button"
             data-testid="import-action"
             ?hidden=${this.disableImportFile}
-            @click=${() =>
-        (this.shadowRoot?.querySelector("#zipInput") as HTMLInputElement)?.click()}
+            @click=${this.openImportFile}
           >
             ${unsafeHTML(Upload)}
-            <!-- <kbd part="kbd">I</kbd> -->
           </stellar-icon-button>
         </div>
         <div class="small-screen-actions" part="small-screen-actions">
@@ -1373,7 +1513,7 @@ export class Live2DViewer extends LitElement {
           </stellar-icon-button>
           <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null} ?disabled=${loading && !this.isRecording}>
             ${unsafeHTML(Video)}
-            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} <kbd part="kbd">R</kbd>
+            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} ${renderShortcutHint("record", "kbd")}
           </stellar-button>
         </div>
       </div>
@@ -1447,17 +1587,16 @@ export class Live2DViewer extends LitElement {
               part="button import-button"
               data-testid="import-action"
               ?hidden=${this.disableImportFile}
-              @click=${() =>
-        (this.shadowRoot?.querySelector("#zipInput") as HTMLInputElement)?.click()}
+              @click=${this.openImportFile}
             >
               ${msg('Import')}
-              <kbd part="kbd">I</kbd>
+              ${renderShortcutHint("import", "kbd")}
             </stellar-button>
             <stellar-button part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?disabled=${loading || this.currentModel === null}>
-              ${msg('Screenshot')}<kbd part="kbd">E</kbd>
+              ${msg('Screenshot')}${renderShortcutHint("screenshot", "kbd")}
             </stellar-button>
             <stellar-button part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?disabled=${!this.isRecording && (loading || this.currentModel === null)}>
-              ${this.isRecording ? msg('Stop recording') : msg('Start recording')}<kbd part="kbd">R</kbd>
+              ${this.isRecording ? msg('Stop recording') : msg('Start recording')}${renderShortcutHint("record", "kbd")}
             </stellar-button>
           </div>
           <div class="stack" part="stack">
@@ -1535,8 +1674,8 @@ export class Live2DViewer extends LitElement {
   <span class="section-label section-label--spread" part="section-label">
     ${msg('Camera')}
     <div class="spacer"></div>
-    <span class="keyboard-only">${msg("Pan", { desc: 'Label for keybinds; keep under 8 characters' })}<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
-    <span class="keyboard-only">${msg("Zoom", { desc: 'Label for keybinds; keep under 8 characters' })}<kbd>-</kbd> / <kbd>=</kbd></span>
+    <span class="keyboard-only">${msg("Pan", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("panUp")} ${renderShortcutHint("panLeft")} ${renderShortcutHint("panDown")} ${renderShortcutHint("panRight")}</span>
+    <span class="keyboard-only">${msg("Zoom", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("zoomOut")} / ${renderShortcutHint("zoomIn")}</span>
   </span>
   <div class="cluster" part="cluster camera-cluster">
     <stellar-field
@@ -1649,8 +1788,25 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
     part="panel layers-panel"
     ?inert=${loading}
     .layers=${this.layers}
+    .previewEnabled=${this.layerPreviewEnabled}
+    .previewLayerId=${this.previewLayerId}
+    .heldPreviewLayerId=${this.heldPreviewLayerId}
+    @layer-preview-toggle=${this.toggleLayerPreview}
+    @layer-preview-intent=${this.updateLayerPreview}
+    @layers-reset=${this.resetLayers}
+    .highlightedLayer=${this.finderRow}
     @layer-change=${this.changeLayer}
-  ></stellar-layers-panel>
+  >
+    <stellar-icon-button
+      id="layer-finder-action"
+      slot="actions"
+      .variant=${this.findingLayer ? "selected" : "text"}
+      .pressed=${this.findingLayer}
+      aria-label=${msg("Find layer in viewport", { id: "layer-finder-action" })}
+      title=${msg("Find layer in viewport", { id: "layer-finder-action" })}
+      @click=${this.toggleLayerFinder}
+    >${unsafeHTML(ScanSearch)}</stellar-icon-button>
+  </stellar-layers-panel>
 `) : null}
 
 <!-- Credits -->
@@ -1659,6 +1815,14 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
   <span part="credits-text"><a part="link" target="_blank" href="https://github.com/ParasailNumerous/l2d-viewer">${msg("Source code")}</a></span>
 </div>
 </aside>
+
+${this.finderChoices ? html`
+  <stellar-layer-finder-menu
+    .options=${this.finderChoices.ids.map(id => ({ id, name: this.layers.find(layer => layer.id === id)?.name ?? id }))}
+    @finder-select=${(event: CustomEvent<string>) => this.finishLayerFinder(event.detail, true)}
+    @finder-dismiss=${(event: CustomEvent<boolean>) => this.resetLayerFinder(event.detail)}
+  ></stellar-layer-finder-menu>
+` : null}
 
 <input
   id="zipInput"
@@ -1678,7 +1842,7 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
 
       <stellar-button variant="base" data-testid="fullscreen-action" class="elevation-1 fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
         ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)}
-        <kbd>F</kbd>
+        ${renderShortcutHint("fullscreen")}
       </stellar-button>
     `;
   }

@@ -219,6 +219,22 @@
   <source>Duration</source>
   <target>时长</target>
 </trans-unit>
+<trans-unit id="layer-preview-toggle">
+  <source>Highlight layer on hover</source>
+  <target>悬停时高亮图层</target>
+</trans-unit>
+<trans-unit id="layer-finder-action">
+  <source>Find layer in viewport</source>
+  <target>在视口中查找图层</target>
+</trans-unit>
+<trans-unit id="layer-finder-choices">
+  <source>Layers at this point</source>
+  <target>此处的图层</target>
+</trans-unit>
+<trans-unit id="layer-finder-cycle">
+  <source>Cycle layers at pointer</source>
+  <target>循环选择指针下的图层</target>
+</trans-unit>
 <trans-unit id="layers-heading">
   <source>Layers</source>
   <target>图层</target>
@@ -302,6 +318,72 @@
 <trans-unit id="sfebb69bee8b5102d">
   <source>Source code</source>
   <target>源代码</target>
+</trans-unit>
+<trans-unit id="sffe658769ef2043a">
+  <source>Toggle recording</source>
+  <target>切换录制</target>
+</trans-unit>
+<trans-unit id="s78bd3b43bc2cb129">
+  <source>Pan up</source>
+  <target>向上平移</target>
+</trans-unit>
+<trans-unit id="s507c76c1ae495405">
+  <source>Pan left</source>
+  <target>向左平移</target>
+</trans-unit>
+<trans-unit id="sa63f747f2ccbc530">
+  <source>Pan down</source>
+  <target>向下平移</target>
+</trans-unit>
+<trans-unit id="sf141fba79169339e">
+  <source>Pan right</source>
+  <target>向右平移</target>
+</trans-unit>
+<trans-unit id="sc65ea2cf2f21a13a">
+  <source>Zoom out</source>
+  <target>缩小</target>
+</trans-unit>
+<trans-unit id="s236ae937cbcd6a39">
+  <source>Zoom in</source>
+  <target>放大</target>
+</trans-unit>
+<trans-unit id="sf993c3199fefcb9c">
+  <source>Alt</source>
+  <note from="lit-localize">Alt keycap</note>
+</trans-unit>
+<trans-unit id="s0c151719aac0996b">
+  <source>Cmd</source>
+  <note from="lit-localize">Command keycap</note>
+</trans-unit>
+<trans-unit id="s6fb3409caa74b0a4">
+  <source>Ctrl</source>
+  <note from="lit-localize">Control keycap</note>
+</trans-unit>
+<trans-unit id="s4c2d0cfb7b2ad46f">
+  <source>Click</source>
+  <target>点击</target>
+  <note from="lit-localize">Pointer gesture keycap</note>
+</trans-unit>
+<trans-unit id="se93a3eaf86201ae7">
+  <source>Shift</source>
+  <note from="lit-localize">Shift keycap</note>
+</trans-unit>
+<trans-unit id="s8af61807443f32a4">
+  <source>Actions</source>
+  <target>操作</target>
+  <note from="lit-localize">Shortcut group label</note>
+</trans-unit>
+<trans-unit id="layers-reset-label">
+  <source>Reset layers</source>
+  <target>重置图层</target>
+</trans-unit>
+<trans-unit id="layers-reset-heading">
+  <source>Reset layers?</source>
+  <target>重置图层？</target>
+</trans-unit>
+<trans-unit id="layers-reset-cancel">
+  <source>Cancel</source>
+  <target>取消</target>
 </trans-unit>
 </body>
 </file>
