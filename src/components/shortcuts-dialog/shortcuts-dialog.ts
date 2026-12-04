@@ -28,6 +28,7 @@ export class StellarShortcutsDialog extends StellarDialog {
 
   static override styles = [modernNormalizeStyles, StellarDialog.styles, css`
     dialog {
+      /* Center within the visible viewer, which may be smaller than the page. */
       position: fixed;
       inset: var(--dialog-y) auto auto var(--dialog-x);
       translate: -50% -50%;
