@@ -579,7 +579,7 @@ export class Live2DViewer extends LitElement {
       dispatchViewerKey(e, this.enableArrowKeyPan, {
         shortcuts: () => {
           if (e.repeat) return false;
-          this.showShortcutsDialog(true);
+          this.showShortcutsDialog(this, true);
         },
         import: this.disableImportFile ? undefined : () => this.openImportFile(),
         record: () => { void this.toggleRecording(); },
@@ -596,14 +596,12 @@ export class Live2DViewer extends LitElement {
   }
 
   private openShortcutsDialog(event: MouseEvent): void {
-    // Pointer activation does not focus buttons in every browser.
-    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
-    this.showShortcutsDialog();
+    this.showShortcutsDialog(event.currentTarget as HTMLElement);
   }
 
-  private showShortcutsDialog(focusSearch = false): void {
+  private showShortcutsDialog(invoker: HTMLElement = this, focusSearch = false): void {
     this.handleViewportBlur();
-    this.shortcutsDialog?.show(this, focusSearch);
+    this.shortcutsDialog?.showModal(invoker, focusSearch);
   }
 
   private updateView(): void {
