@@ -3,6 +3,7 @@ import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Search, X } from "lucide-static";
+import "../icon-button/icon-button.js";
 import { StellarDialog } from "../dialog/dialog.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
 
@@ -22,7 +23,7 @@ export class StellarShortcutsDialog extends StellarDialog {
 
   @query(".results") private results!: HTMLElement;
   @query("input") private searchInput!: HTMLInputElement;
-  @query("button") private closeButton!: HTMLButtonElement;
+  @query("stellar-icon-button") private closeButton!: HTMLElement;
 
   private stopPositioning?: () => void;
 
@@ -73,24 +74,14 @@ export class StellarShortcutsDialog extends StellarDialog {
       margin-block: 12px 4px;
     }
 
-    button, input {
+    input {
       color: inherit;
-      background: var(--stellar-surface);
       border: 0;
       font: inherit;
       min-block-size: var(--stellar-min-touch-target);
     }
 
-    button {
-      display: grid;
-      place-items: center;
-      min-inline-size: var(--stellar-min-touch-target);
-      padding: 0;
-      border-radius: var(--stellar-radius-base);
-      cursor: pointer;
-    }
-
-    button:focus-visible, input:focus-visible, .results:focus-visible {
+    input:focus-visible, .results:focus-visible {
       outline: var(--stellar-focus-ring-width) solid var(--stellar-primary);
       outline-offset: calc(-1 * var(--stellar-focus-ring-width));
     }
@@ -197,9 +188,8 @@ export class StellarShortcutsDialog extends StellarDialog {
     position();
     this.dialog.scrollTop = 0;
     this.results.scrollTop = 0;
-    this.searchInput.autofocus = focusSearch;
-    this.closeButton.autofocus = !focusSearch;
     this.dialog.showModal();
+    (focusSearch ? this.searchInput : this.closeButton).focus();
 
     const observer = new ResizeObserver(position);
     observer.observe(anchor);
@@ -241,11 +231,9 @@ export class StellarShortcutsDialog extends StellarDialog {
         <header>
           <div class="heading">
             <h1 id="title">${this.heading}</h1>
-            <form method="dialog">
-              <button autofocus aria-label=${this.closeLabel}>
-                <span aria-hidden="true">${unsafeHTML(X)}</span>
-              </button>
-            </form>
+            <stellar-icon-button aria-label=${this.closeLabel} @click=${() => this.dialog.close()}>
+              <span aria-hidden="true">${unsafeHTML(X)}</span>
+            </stellar-icon-button>
           </div>
           <label class="search">
             <span aria-hidden="true">${unsafeHTML(Search)}</span>
