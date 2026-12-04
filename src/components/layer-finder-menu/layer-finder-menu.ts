@@ -6,7 +6,6 @@ import { customElement, property, query } from "lit/decorators.js";
 @customElement("stellar-layer-finder-menu")
 export class StellarLayerFinderMenu extends LitElement {
   @property({ attribute: false }) options: readonly { id: string; name: string }[] = [];
-  @query(".anchor") private anchor!: HTMLElement;
   @query(".choices") private choices!: HTMLElement;
 
   private readonly listeners = new AbortController();
@@ -23,12 +22,8 @@ export class StellarLayerFinderMenu extends LitElement {
       pointer-events: none;
       z-index: 20;
     }
-    .anchor {
-      position: absolute;
-      width: 0;
-      height: 0;
-    }
     .choices {
+      position: absolute;
       inset: auto;
       margin: 0;
       box-sizing: border-box;
@@ -41,13 +36,6 @@ export class StellarLayerFinderMenu extends LitElement {
       background: var(--stellar-base);
       color: var(--stellar-foreground);
       font: inherit;
-    }
-    .choices:not([popover]) {
-      position: absolute;
-    }
-    .choices[data-anchor] {
-      position-area: bottom span-right;
-      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
     button {
       display: block;
@@ -77,33 +65,24 @@ export class StellarLayerFinderMenu extends LitElement {
     const top = Math.max(host.top, viewport?.offsetTop ?? 0);
     const right = Math.min(host.right, (viewport?.offsetLeft ?? 0) + (viewport?.width ?? document.documentElement.clientWidth));
     const bottom = Math.min(host.bottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? document.documentElement.clientHeight));
-    this.anchor.style.left = `${x - host.left}px`;
-    this.anchor.style.top = `${y - host.top}px`;
     const menu = this.choices;
     menu.style.maxWidth = `${Math.max(0, right - left)}px`;
     menu.style.maxHeight = `${Math.max(0, bottom - top)}px`;
 
-    const native = typeof menu.showPopover === "function";
-    if (native) {
-      menu.setAttribute("popover", "manual");
-      menu.toggleAttribute("data-anchor", CSS.supports("position-area", "bottom span-right"));
-      menu.showPopover({ source: this.anchor });
-    }
+    // Keep the popup in the viewer's stacking context. In WebKit a press on
+    // the top-layer menu can hit the viewer control under it instead.
+    const rect = menu.getBoundingClientRect();
+    const place = (point: number, size: number, min: number, max: number) =>
+      Math.max(min, Math.min(max - size, point + size <= max ? point : point - size));
+    menu.style.left = `${place(x, rect.width, left, right) - host.left}px`;
+    menu.style.top = `${place(y, rect.height, top, bottom) - host.top}px`;
+
     // The touch that opened the menu is still down. Dismiss only on a new
     // outside press, and let the finder button handle its own toggle.
     this.ownerDocument.addEventListener("pointerdown", event => {
       const path = event.composedPath();
       if (!path.includes(menu) && (!trigger || !path.includes(trigger))) this.requestDismiss(false);
     }, { signal: this.listeners.signal });
-    const rect = menu.getBoundingClientRect();
-    if (!menu.hasAttribute("data-anchor") ||
-      rect.left < left || rect.right > right || rect.top < top || rect.bottom > bottom) {
-      menu.removeAttribute("data-anchor");
-      const place = (point: number, size: number, min: number, max: number) =>
-        Math.max(min, Math.min(max - size, point + size <= max ? point : point - size));
-      menu.style.left = `${place(x, rect.width, left, right) - (native ? 0 : host.left)}px`;
-      menu.style.top = `${place(y, rect.height, top, bottom) - (native ? 0 : host.top)}px`;
-    }
     menu.querySelector("button")?.focus({ preventScroll: true });
   }
 
@@ -134,7 +113,6 @@ export class StellarLayerFinderMenu extends LitElement {
 
   override render() {
     return html`
-      <span class="anchor" aria-hidden="true"></span>
       <div class="choices" role="menu" aria-label=${msg("Layers at this point", { id: "layer-finder-choices" })}
         @keydown=${this.keydown}>
         ${this.options.map(option => html`

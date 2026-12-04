@@ -57,10 +57,11 @@ test("finds and cycles visible layers while keeping the camera fixed", async ({ 
   await page.mouse.click(x, y);
   await page.keyboard.up("Alt");
   await page.keyboard.up("Control");
+  await expect(row).toHaveAttribute("data-layer-id", ids[1]);
+  expect(await centeringError()).toBeLessThanOrEqual(1);
   await page.mouse.click(x, y);
   await expect(finder).toHaveAttribute("aria-pressed", "false");
   await expect(row).toHaveAttribute("data-layer-id", ids[1]);
-  expect(await centeringError()).toBeLessThanOrEqual(1);
   await expect(row).toHaveCount(0);
 
   await finder.click();
