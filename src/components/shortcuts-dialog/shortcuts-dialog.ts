@@ -4,8 +4,12 @@ import { live } from "lit/directives/live.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Search, X } from "lucide-static";
 import "../icon-button/icon-button.js";
+import "../field/field.js";
+import "../list/list.js";
+import "../list-item/list-item.js";
 import { StellarDialog } from "../dialog/dialog.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
+import type { StellarField } from "../field/field.js";
 
 export interface ShortcutDialogGroup {
   label: string;
@@ -22,24 +26,9 @@ export class StellarShortcutsDialog extends StellarDialog {
   @property() search = "";
 
   @query(".results") private results!: HTMLElement;
-  @query("input") private searchInput!: HTMLInputElement;
-  @query("stellar-icon-button") private closeButton!: HTMLElement;
-
-  private stopPositioning?: () => void;
+  @query("stellar-field") private searchField!: StellarField;
 
   static override styles = [modernNormalizeStyles, StellarDialog.styles, css`
-    dialog {
-      /* Center within the visible viewer, which may be smaller than the page. */
-      position: fixed;
-      inset: var(--dialog-y) auto auto var(--dialog-x);
-      translate: -50% -50%;
-      margin: 0;
-      inline-size: min(28rem, var(--dialog-width));
-      max-inline-size: none;
-      max-block-size: min(32rem, var(--dialog-height));
-      overflow: auto;
-    }
-
     dialog[open] {
       display: flex;
       flex-direction: column;
@@ -52,7 +41,7 @@ export class StellarShortcutsDialog extends StellarDialog {
       padding: 0 0 12px;
     }
 
-    .heading, .row {
+    .heading {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -74,32 +63,8 @@ export class StellarShortcutsDialog extends StellarDialog {
       margin-block: 12px 4px;
     }
 
-    input {
-      color: inherit;
-      border: 0;
-      font: inherit;
-      min-block-size: var(--stellar-min-touch-target);
-    }
-
-    input:focus-visible, .results:focus-visible {
-      outline: var(--stellar-focus-ring-width) solid var(--stellar-primary);
-      outline-offset: calc(-1 * var(--stellar-focus-ring-width));
-    }
-
-    .search {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
-      border-radius: var(--stellar-radius-full);
-      background: var(--stellar-inset);
-      padding-inline-start: 12px;
-    }
-
-    input {
-      background: transparent;
-      min-inline-size: 0;
-      border-radius: var(--stellar-radius-full);
-      padding-inline: 8px 12px;
+    stellar-field {
+      display: block;
     }
 
     svg {
@@ -110,24 +75,12 @@ export class StellarShortcutsDialog extends StellarDialog {
 
     .results {
       overflow: auto;
-      /* In short embeds the dialog can scroll to reveal the results. */
-      min-block-size: min(4rem, var(--dialog-height));
-      padding: 0;
+      min-block-size: 0;
     }
 
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .row {
-      padding-block: 8px;
+    stellar-list-item::part(label) {
+      white-space: normal;
       overflow-wrap: anywhere;
-    }
-
-    .row + .row {
-      border-block-start: 1px solid var(--stellar-surface);
     }
 
     .bindings {
@@ -162,67 +115,24 @@ export class StellarShortcutsDialog extends StellarDialog {
     return this.dialog?.open ?? false;
   }
 
-  show(anchor: HTMLElement, focusSearch: boolean): void {
-    if (this.open || !this.dialog?.isConnected) return;
-
-    this.stopPositioning?.();
-    const view = anchor.ownerDocument.defaultView!;
-    const visualViewport = view.visualViewport;
-    const position = () => {
-      const bounds = anchor.getBoundingClientRect();
-      const viewport = anchor.ownerDocument.documentElement;
-      const viewportX = visualViewport?.offsetLeft ?? 0;
-      const viewportY = visualViewport?.offsetTop ?? 0;
-      const left = Math.max(viewportX, bounds.left);
-      const top = Math.max(viewportY, bounds.top);
-      const right = viewportX + (visualViewport?.width ?? viewport.clientWidth);
-      const bottom = viewportY + (visualViewport?.height ?? viewport.clientHeight);
-      const width = Math.max(0, Math.min(bounds.right, right) - left);
-      const height = Math.max(0, Math.min(bounds.bottom, bottom) - top);
-      const style = this.dialog.style;
-      style.setProperty("--dialog-x", `${left + width / 2}px`);
-      style.setProperty("--dialog-y", `${top + height / 2}px`);
-      style.setProperty("--dialog-width", `${Math.max(0, width - 12)}px`);
-      style.setProperty("--dialog-height", `${Math.max(0, height - 12)}px`);
-    };
-    position();
+  showModal(invoker: HTMLElement, focusSearch = false): void {
+    if (this.open) return;
+    invoker.focus({ preventScroll: true });
     this.dialog.scrollTop = 0;
     this.results.scrollTop = 0;
     this.dialog.showModal();
-    (focusSearch ? this.searchInput : this.closeButton).focus();
-
-    const observer = new ResizeObserver(position);
-    observer.observe(anchor);
-    const events = new AbortController();
-    const options = { signal: events.signal };
-    view.addEventListener("resize", position, options);
-    view.addEventListener("scroll", position, { ...options, capture: true });
-    visualViewport?.addEventListener("resize", position, options);
-    visualViewport?.addEventListener("scroll", position, options);
-    this.stopPositioning = () => {
-      observer.disconnect();
-      events.abort();
-    };
-  }
-
-  override disconnectedCallback(): void {
-    this.dialog?.close();
-    this.stopPositioning?.();
-    this.stopPositioning = undefined;
-    super.disconnectedCallback();
+    if (focusSearch) this.searchField.focus();
   }
 
   private onClose(): void {
     if (this.open) return;
-    this.stopPositioning?.();
-    this.stopPositioning = undefined;
     this.dispatchEvent(new Event("shortcuts-close"));
   }
 
   private onSearch(event: Event): void {
     this.results.scrollTop = 0;
     this.dispatchEvent(new CustomEvent("shortcuts-search", {
-      detail: (event.currentTarget as HTMLInputElement).value,
+      detail: (event.currentTarget as StellarField).value,
     }));
   }
 
@@ -235,36 +145,32 @@ export class StellarShortcutsDialog extends StellarDialog {
               <span aria-hidden="true">${unsafeHTML(X)}</span>
             </stellar-icon-button>
           </div>
-          <label class="search">
-            <span aria-hidden="true">${unsafeHTML(Search)}</span>
-            <!-- A search input can consume Escape before the modal receives it. -->
-            <input
-              type="text"
-              role="searchbox"
-              inputmode="search"
-              aria-label=${this.searchLabel}
-              placeholder=${this.searchLabel}
-              .value=${live(this.search)}
-              @input=${this.onSearch}
-            >
-          </label>
+          <stellar-field
+            inputmode="search"
+            aria-label=${this.searchLabel}
+            placeholder=${this.searchLabel}
+            .value=${live(this.search)}
+            @input=${this.onSearch}
+          >
+            <span slot="start" aria-hidden="true">${unsafeHTML(Search)}</span>
+          </stellar-field>
         </header>
         <div class="results" tabindex="0">
           <p role="status">${this.groups.length ? "" : this.emptyLabel}</p>
           ${this.groups.map(group => html`
             <h2>${group.label}</h2>
-            <ul role="list">
+            <stellar-list role="list">
               ${group.rows.map(row => html`
-                <li class="row">
-                  <span>${row.label}</span>
-                  <span class="bindings">
+                <stellar-list-item role="listitem">
+                  <span slot="label">${row.label}</span>
+                  <span slot="end" class="bindings">
                     ${row.keycaps.map(keys => html`
                       <kbd class="binding">${keys.map(key => html`<span>${key}</span>`)}</kbd>
                     `)}
                   </span>
-                </li>
+                </stellar-list-item>
               `)}
-            </ul>
+            </stellar-list>
           `)}
         </div>
     `, "title", this.onClose);
