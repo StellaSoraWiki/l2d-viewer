@@ -45,7 +45,7 @@ export class StellarConfirmationDialog extends LitElement {
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-end;
-      gap: 16px;
+      gap: 8px;
     }
   `;
 
