@@ -1,8 +1,9 @@
-import { css, html, LitElement } from "lit";
+import { css, html } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Search, X } from "lucide-static";
+import { StellarDialog } from "../dialog/dialog.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
 
 export interface ShortcutDialogGroup {
@@ -11,7 +12,7 @@ export interface ShortcutDialogGroup {
 }
 
 @customElement("stellar-shortcuts-dialog")
-export class StellarShortcutsDialog extends LitElement {
+export class StellarShortcutsDialog extends StellarDialog {
   @property({ attribute: false }) groups: readonly ShortcutDialogGroup[] = [];
   @property() heading = "";
   @property() closeLabel = "";
@@ -19,14 +20,13 @@ export class StellarShortcutsDialog extends LitElement {
   @property() emptyLabel = "";
   @property() search = "";
 
-  @query("dialog") private dialog!: HTMLDialogElement;
   @query(".results") private results!: HTMLElement;
   @query("input") private searchInput!: HTMLInputElement;
   @query("button") private closeButton!: HTMLButtonElement;
 
   private stopPositioning?: () => void;
 
-  static override styles = [modernNormalizeStyles, css`
+  static override styles = [modernNormalizeStyles, StellarDialog.styles, css`
     dialog {
       position: fixed;
       inset: var(--dialog-y) auto auto var(--dialog-x);
@@ -35,11 +35,6 @@ export class StellarShortcutsDialog extends LitElement {
       inline-size: min(28rem, var(--dialog-width));
       max-inline-size: none;
       max-block-size: min(32rem, var(--dialog-height));
-      padding: 0;
-      border-radius: var(--stellar-radius-panel);
-      background: linear-gradient(var(--stellar-base), var(--stellar-base)), var(--stellar-canvas);
-      color: var(--stellar-foreground);
-      box-shadow: 0 8px 32px var(--stellar-shadow);
       overflow: auto;
     }
 
@@ -48,21 +43,11 @@ export class StellarShortcutsDialog extends LitElement {
       flex-direction: column;
     }
 
-    dialog:modal {
-      overscroll-behavior: contain;
-    }
-
-    dialog::backdrop {
-      background: color-mix(in oklab, var(--stellar-base) 50%, transparent);
-      overflow: hidden;
-      overscroll-behavior: contain;
-    }
-
     header {
       display: grid;
       flex-shrink: 0;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 0 0 12px;
     }
 
     .heading, .row {
@@ -77,7 +62,8 @@ export class StellarShortcutsDialog extends LitElement {
     }
 
     h1 {
-      font-size: 1.125rem;
+      font-size: 1.375rem;
+      font-weight: 400;
       overflow-wrap: anywhere;
     }
 
@@ -134,7 +120,7 @@ export class StellarShortcutsDialog extends LitElement {
       overflow: auto;
       /* In short embeds the dialog can scroll to reveal the results. */
       min-block-size: min(4rem, var(--dialog-height));
-      padding: 0 12px 12px;
+      padding: 0;
     }
 
     ul {
@@ -250,8 +236,7 @@ export class StellarShortcutsDialog extends LitElement {
   }
 
   override render() {
-    return html`
-      <dialog aria-labelledby="title" closedby="closerequest" @close=${this.onClose}>
+    return this.renderDialog(html`
         <header>
           <div class="heading">
             <h1 id="title">${this.heading}</h1>
@@ -293,7 +278,6 @@ export class StellarShortcutsDialog extends LitElement {
             </ul>
           `)}
         </div>
-      </dialog>
-    `;
+    `, "title", this.onClose);
   }
 }
