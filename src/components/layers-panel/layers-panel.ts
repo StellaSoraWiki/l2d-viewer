@@ -90,7 +90,7 @@ export class StellarLayersPanel extends LitElement {
       margin: 0;
     }
 
-    stellar-icon-button::part(button) {
+    stellar-list-item stellar-icon-button::part(button) {
       inline-size: var(--stellar-min-dense-touch-target);
       block-size: var(--stellar-min-dense-touch-target);
       padding: 0;
@@ -105,7 +105,7 @@ export class StellarLayersPanel extends LitElement {
       margin-inline-end: 4px;
     }
 
-    svg {
+    stellar-list-item svg {
       inline-size: 20px;
       block-size: 20px;
     }
