@@ -579,7 +579,7 @@ export class Live2DViewer extends LitElement {
       dispatchViewerKey(e, this.enableArrowKeyPan, {
         shortcuts: () => {
           if (e.repeat) return false;
-          this.showShortcutsDialog();
+          this.showShortcutsDialog(true);
         },
         import: this.disableImportFile ? undefined : () => this.openImportFile(),
         record: () => { void this.toggleRecording(); },
@@ -601,9 +601,9 @@ export class Live2DViewer extends LitElement {
     this.showShortcutsDialog();
   }
 
-  private showShortcutsDialog(): void {
+  private showShortcutsDialog(focusSearch = false): void {
     this.handleViewportBlur();
-    this.shortcutsDialog?.show(this);
+    this.shortcutsDialog?.show(this, focusSearch);
   }
 
   private updateView(): void {
