@@ -13,12 +13,21 @@ import "../list-item/list-item.js";
 import "../list/list.js";
 import "../panel-header/panel-header.js";
 
+import { VisibilitySweep } from "./visibility-sweep.js";
+
 export type LayerChangeEvent = CustomEvent<LayerChange>;
 
 @localized()
 @customElement("stellar-layers-panel")
 export class StellarLayersPanel extends LitElement {
   @property({ attribute: false }) layers: readonly ModelLayer[] = [];
+
+  private readonly visibilitySweep = new VisibilitySweep((id, visible) => this.changeLayer({ id, visible }));
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.visibilitySweep.cancel();
+  }
 
   static override styles = css`
     :host {
@@ -93,6 +102,11 @@ export class StellarLayersPanel extends LitElement {
       padding: 0;
     }
 
+    .visibility-toggle::part(button) {
+      touch-action: none;
+      user-select: none;
+    }
+
     .icon {
       display: inline-flex;
       flex: none;
@@ -117,7 +131,14 @@ export class StellarLayersPanel extends LitElement {
           <h2 id="layers-heading" part="heading">${msg("Layers", { id: "layers-heading" })}</h2>
           <slot name="actions" slot="actions"></slot>
         </stellar-panel-header>
-        <stellar-list role="list" part="list">
+        <stellar-list
+          role="list"
+          part="list"
+          @pointermove=${(event: PointerEvent) => this.visibilitySweep.move(event)}
+          @pointerup=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
+          @pointercancel=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
+          @lostpointercapture=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
+        >
           ${repeat(this.layers, layer => layer.id, layer => this.renderLayer(layer))}
         </stellar-list>
       </section>
@@ -128,6 +149,7 @@ export class StellarLayersPanel extends LitElement {
     return html`
       <stellar-list-item
         role="listitem"
+        data-layer-id=${layer.id}
         title=${layer.name}
         ?data-hidden-layer=${!layer.visible}
       >
@@ -150,9 +172,16 @@ export class StellarLayersPanel extends LitElement {
         <stellar-icon-button
           slot="end"
           variant="text"
+          class="visibility-toggle"
           .pressed=${layer.visible}
           aria-label=${msg(str`Visibility for ${layer.name}`, { id: "layer-visibility" })}
-          @click=${() => this.changeLayer({ id: layer.id, visible: !layer.visible })}
+          @pointerdown=${(event: PointerEvent) => {
+            const list = (event.currentTarget as HTMLElement).closest("stellar-list");
+            if (list) this.visibilitySweep.start(event, layer.id, !layer.visible, list);
+          }}
+          @click=${(event: MouseEvent) => {
+            if (this.visibilitySweep.allowsClick(event)) this.changeLayer({ id: layer.id, visible: !layer.visible });
+          }}
         >
           <span class="icon" aria-hidden="true">${unsafeHTML(layer.visible ? Eye : EyeClosed)}</span>
         </stellar-icon-button>
