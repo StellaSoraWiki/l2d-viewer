@@ -1333,7 +1333,8 @@ export class Live2DViewer extends LitElement {
         <div class="small-screen-actions" part="small-screen-actions">
           <stellar-icon-button
             variant="primary"
-            aria-label=${msg('Import')} title=${msg('Import')}
+            aria-label=${msg('Import')}
+            title=${`${msg('Import')} (${getShortcutHint("import").join(" + ")})`}
             part="button import-button"
             data-testid="import-action"
             ?hidden=${this.disableImportFile}
@@ -1343,11 +1344,11 @@ export class Live2DViewer extends LitElement {
           </stellar-icon-button>
         </div>
         <div class="small-screen-actions" part="small-screen-actions">
-          <stellar-icon-button variant="base" class="elevation-1" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+          <stellar-icon-button variant="base" class="elevation-1" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${`${msg('Toggle fullscreen', { desc: 'Icon button label' })} (${getShortcutHint("fullscreen").join(" + ")})`} @click=${this.toggleFullscreen}>
             ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)
       }
           </stellar-icon-button>
-          <stellar-icon-button variant="base" aria-label=${msg('Screenshot')} title=${msg('Screenshot')} class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null} ?disabled=${loading}>
+          <stellar-icon-button variant="base" aria-label=${msg('Screenshot')} title=${`${msg('Screenshot')} (${getShortcutHint("screenshot").join(" + ")})`} class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null} ?disabled=${loading}>
             ${unsafeHTML(ScanSquare)}
           </stellar-icon-button>
           <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null} ?disabled=${loading && !this.isRecording}>
