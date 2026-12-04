@@ -179,8 +179,8 @@ test("handles real touch presses, competing fingers and keyboard dismissal", asy
 
   await finder.click();
   const initialCamera = await camera();
-  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [firstTouch] });
-  await expect(highlighted).toHaveAttribute("data-layer-id", ids[0]);
+  // Deliver both fingers together so assertion latency can't turn the first
+  // press into a completed hold before the second finger arrives.
   await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [firstTouch, secondTouch] });
   await expect(highlighted).toHaveCount(0);
   await page.waitForTimeout(600); // Cross the 500 ms hold threshold with both fingers down.
