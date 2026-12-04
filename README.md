@@ -31,6 +31,7 @@ For a viewer created in JavaScript, set `viewer.prefersWebGPU = false` before ad
 
 ## Release checklist
 
+- Determine semver version. It should be YYYY.P or YYYY.MM.P but YYYY.MM.DD was done initially. From now on, YYYY.MM.P is used.
 - Bump version in package.json
 - Tag new release after automatic and manual testing
 - Create new release in GitHub UI
