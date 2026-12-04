@@ -16,6 +16,8 @@ interface ScrubGesture {
   startX: number;
   startY: number;
   startValue: string;
+  pointerType: string;
+  viewportWidth: number;
   stepper: HTMLInputElement;
   axis?: "horizontal" | "vertical";
 }
@@ -227,6 +229,8 @@ export class StellarField extends LitElement {
       startX: event.clientX,
       startY: event.clientY,
       startValue: input.value,
+      pointerType: event.pointerType,
+      viewportWidth: frame.ownerDocument.documentElement.clientWidth,
       stepper,
     };
     // Defer focus until the gesture resolves as a click or tap.
@@ -302,11 +306,23 @@ export class StellarField extends LitElement {
   }
 
   private applyScrub(gesture: ScrubGesture): void {
-    const steps = Math.trunc(gesture.distance / pixelsPerStep);
     const { stepper, startValue } = gesture;
     stepper.value = startValue;
     if (stepper.validity.rangeUnderflow) stepper.value = stepper.min;
     if (stepper.validity.rangeOverflow) stepper.value = stepper.max;
+    let steps = Math.trunc(gesture.distance / pixelsPerStep);
+    const start = stepper.valueAsNumber;
+    const boundText = gesture.distance < 0 ? stepper.min : stepper.max;
+    const bound = Number(boundText);
+    const step = Number(stepper.step) || 1;
+    // The last reachable CSS pixel is just inside each viewport edge.
+    const available = gesture.distance < 0 ? gesture.startX - 1 : gesture.viewportWidth - gesture.startX - 1;
+    if (gesture.pointerType !== "mouse" && boundText !== "" && Number.isFinite(start) &&
+        Number.isFinite(bound) && step > 0 && available > 0) {
+      const stepsToBound = Math.ceil(Math.abs(bound - start) / step);
+      const scaledSteps = Math.round(Math.abs(gesture.distance) / available * stepsToBound);
+      steps = Math.sign(gesture.distance) * Math.max(Math.abs(steps), scaledSteps);
+    }
     if (steps > 0) stepper.stepUp(steps);
     if (steps < 0) stepper.stepDown(-steps);
     if (stepper.value === this.inputElement.value) return;
