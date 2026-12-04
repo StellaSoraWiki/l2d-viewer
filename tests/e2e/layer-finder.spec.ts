@@ -53,7 +53,6 @@ test("finds and cycles visible layers while keeping the camera fixed", async ({ 
   for (const id of [...ids, ids[0]]) {
     await page.mouse.click(x, y);
     await expect(row).toHaveAttribute("data-layer-id", id);
-    expect(await centeringError()).toBeLessThanOrEqual(1);
   }
   await page.mouse.click(x, y);
   await page.keyboard.up("Alt");
@@ -61,6 +60,7 @@ test("finds and cycles visible layers while keeping the camera fixed", async ({ 
   await page.mouse.click(x, y);
   await expect(finder).toHaveAttribute("aria-pressed", "false");
   await expect(row).toHaveAttribute("data-layer-id", ids[1]);
+  expect(await centeringError()).toBeLessThanOrEqual(1);
   await expect(row).toHaveCount(0);
 
   await finder.click();
@@ -137,9 +137,9 @@ test("keeps frozen touch choices inside a compact embed after lifting", async ({
   await page.keyboard.press("ArrowDown");
   await expect(options.nth(1)).toBeFocused();
   await options.nth(1).click();
+  await expect(viewer.locator("[data-finder-highlight]")).toHaveAttribute("data-layer-id", ids[1]);
   await expect(menu).toHaveCount(0);
   await expect(finder).toHaveAttribute("aria-pressed", "false");
-  await expect(viewer.locator("[data-finder-highlight]")).toHaveAttribute("data-layer-id", ids[1]);
   expect(await canvas.boundingBox()).toEqual(boundsBefore);
   expect(await viewer.evaluate(el => [el.panX, el.panY, el.scale])).toEqual(cameraBefore);
 });

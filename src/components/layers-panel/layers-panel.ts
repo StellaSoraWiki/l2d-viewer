@@ -73,6 +73,8 @@ export class StellarLayersPanel extends LitElement {
     }
 
     h2 {
+      min-inline-size: min-content;
+      overflow-wrap: normal;
       margin: 0;
       font: inherit;
       font-weight: 500;

@@ -599,7 +599,7 @@ export class Live2DViewer extends LitElement {
     this.resetLayerFinder(restoreFocus);
     if (alreadyCentered) this.finderRow = id;
     else this.showFinderRow(id);
-    if (id) this.finderHighlightTimer = setTimeout(() => { this.finderRow = undefined; }, 750);
+    if (id) this.finderHighlightTimer = setTimeout(() => { this.finderRow = undefined; }, 2000);
   }
 
   private async openFinderChoices(choices: FinderChoices): Promise<void> {
