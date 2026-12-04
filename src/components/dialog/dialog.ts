@@ -1,7 +1,6 @@
 import { LitElement, css, html, type TemplateResult, type CSSResultGroup } from "lit";
 import { query } from "lit/decorators.js";
 
-/** Shared native modal surface. Content remains in the same shadow root as the dialog. */
 export class StellarDialog extends LitElement {
   @query("dialog") protected dialog!: HTMLDialogElement;
 
