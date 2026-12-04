@@ -13,7 +13,7 @@ export class StellarConfirmationDialog extends LitElement {
   static override styles = css`
     dialog {
       box-sizing: border-box;
-      inline-size: 16rem;
+      inline-size: 24rem;
       max-inline-size: calc(100% - 24px);
       max-block-size: calc(100% - 24px);
       padding: 24px;
@@ -45,7 +45,7 @@ export class StellarConfirmationDialog extends LitElement {
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 16px;
     }
   `;
 
@@ -62,7 +62,7 @@ export class StellarConfirmationDialog extends LitElement {
         <h1 id="confirmation-heading">${this.heading}</h1>
         <div class="actions">
           <stellar-button variant="primary" @click=${this.confirm}>${this.confirmLabel}</stellar-button>
-          <stellar-button variant="base" autofocus @click=${this.cancel}>${this.cancelLabel}</stellar-button>
+          <stellar-button variant="surface" autofocus @click=${this.cancel}>${this.cancelLabel}</stellar-button>
         </div>
       </dialog>
     `;
