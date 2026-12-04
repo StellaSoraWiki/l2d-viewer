@@ -31,8 +31,7 @@ export class StellarLayerFinderMenu extends LitElement {
       pointer-events: auto;
       overflow: auto;
       padding: 4px;
-      border: 1px solid var(--stellar-inset);
-      border-radius: 6px;
+      border-radius: var(--stellar-radius-base);
       background: var(--stellar-base);
       box-shadow: var(--stellar-elevation-2-shadow);
       backdrop-filter: blur(var(--stellar-elevation-2-blur));
@@ -45,15 +44,17 @@ export class StellarLayerFinderMenu extends LitElement {
       min-height: var(--stellar-min-dense-touch-target);
       padding: 4px 8px;
       border: 0;
-      border-radius: 4px;
+      border-radius: var(--stellar-radius-base);
       text-align: start;
       background: transparent;
       color: inherit;
       font: inherit;
       overflow-wrap: anywhere;
     }
-    button:is(:hover, :focus-visible) {
-      background: var(--stellar-inset);
+    @media (hover: hover) {
+      button:hover {
+        background: color-mix(in oklab, currentColor 8%, transparent);
+      }
     }
   `;
 
