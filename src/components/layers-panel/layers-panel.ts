@@ -185,7 +185,6 @@ export class StellarLayersPanel extends LitElement {
           min="0"
           max="100"
           step="1"
-          scrubbable
           inputmode="numeric"
           aria-label=${msg(str`Opacity percent for ${layer.name}`, { id: "layer-opacity" })}
           .value=${String(Math.round(layer.opacity * 100))}
