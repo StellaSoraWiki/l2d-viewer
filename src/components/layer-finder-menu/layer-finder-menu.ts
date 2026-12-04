@@ -34,6 +34,8 @@ export class StellarLayerFinderMenu extends LitElement {
       border: 1px solid var(--stellar-inset);
       border-radius: 6px;
       background: var(--stellar-base);
+      box-shadow: var(--stellar-elevation-2-shadow);
+      backdrop-filter: blur(var(--stellar-elevation-2-blur));
       color: var(--stellar-foreground);
       font: inherit;
     }
