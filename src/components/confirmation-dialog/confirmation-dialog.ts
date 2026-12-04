@@ -1,40 +1,15 @@
-import { LitElement, css, html } from "lit";
-import { customElement, property, query } from "lit/decorators.js";
+import { css, html } from "lit";
+import { customElement, property } from "lit/decorators.js";
 import "../button/button.js";
+import { StellarDialog } from "../dialog/dialog.js";
 
 @customElement("stellar-confirmation-dialog")
-export class StellarConfirmationDialog extends LitElement {
+export class StellarConfirmationDialog extends StellarDialog {
   @property() heading = "";
   @property() confirmLabel = "";
   @property() cancelLabel = "";
 
-  @query("dialog") private dialog!: HTMLDialogElement;
-
-  static override styles = css`
-    dialog {
-      box-sizing: border-box;
-      inline-size: 24rem;
-      max-inline-size: calc(100% - 24px);
-      max-block-size: calc(100% - 24px);
-      padding: 24px;
-      border: 0;
-      border-radius: var(--stellar-radius-base);
-      background: var(--stellar-base);
-      color: var(--stellar-foreground);
-      box-shadow: var(--stellar-elevation-2-shadow);
-      backdrop-filter: blur(var(--stellar-elevation-2-blur));
-    }
-
-    dialog:modal {
-      overscroll-behavior: contain;
-    }
-
-    dialog::backdrop {
-      background: color-mix(in oklab, var(--stellar-base) 50%, transparent);
-      overflow: hidden;
-      overscroll-behavior: contain;
-    }
-
+  static override styles = [StellarDialog.styles, css`
     h1 {
       margin: 0 0 24px;
       font-size: 1.375rem;
@@ -47,7 +22,7 @@ export class StellarConfirmationDialog extends LitElement {
       justify-content: flex-end;
       gap: 8px;
     }
-  `;
+  `];
 
   showModal(invoker: HTMLElement): void {
     if (this.dialog.open) return;
@@ -57,15 +32,13 @@ export class StellarConfirmationDialog extends LitElement {
   }
 
   override render() {
-    return html`
-      <dialog aria-labelledby="confirmation-heading" @close=${this.onClose}>
+    return this.renderDialog(html`
         <h1 id="confirmation-heading">${this.heading}</h1>
         <div class="actions">
           <stellar-button variant="primary" @click=${this.confirm}>${this.confirmLabel}</stellar-button>
           <stellar-button variant="surface" autofocus @click=${this.cancel}>${this.cancelLabel}</stellar-button>
         </div>
-      </dialog>
-    `;
+    `, "confirmation-heading", this.onClose);
   }
 
   private confirm(): void {
