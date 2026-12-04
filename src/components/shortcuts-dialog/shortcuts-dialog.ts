@@ -36,7 +36,6 @@ export class StellarShortcutsDialog extends LitElement {
       max-inline-size: none;
       max-block-size: min(32rem, var(--dialog-height));
       padding: 0;
-      border: 1px solid var(--stellar-surface);
       border-radius: var(--stellar-radius-panel);
       background: linear-gradient(var(--stellar-base), var(--stellar-base)), var(--stellar-canvas);
       color: var(--stellar-foreground);
@@ -54,7 +53,7 @@ export class StellarShortcutsDialog extends LitElement {
     }
 
     dialog::backdrop {
-      background: rgb(0 0 0 / 55%);
+      background: color-mix(in oklab, var(--stellar-base) 50%, transparent);
       overflow: hidden;
       overscroll-behavior: contain;
     }
