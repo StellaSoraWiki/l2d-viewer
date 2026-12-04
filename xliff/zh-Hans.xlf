@@ -345,14 +345,17 @@
 </trans-unit>
 <trans-unit id="sf993c3199fefcb9c">
   <source>Alt</source>
+  <target>Alt</target>
   <note from="lit-localize">Alt keycap</note>
 </trans-unit>
 <trans-unit id="s0c151719aac0996b">
   <source>Cmd</source>
+  <target>Cmd</target>
   <note from="lit-localize">Command keycap</note>
 </trans-unit>
 <trans-unit id="s6fb3409caa74b0a4">
   <source>Ctrl</source>
+  <target>Ctrl</target>
   <note from="lit-localize">Control keycap</note>
 </trans-unit>
 <trans-unit id="s4c2d0cfb7b2ad46f">
@@ -362,6 +365,7 @@
 </trans-unit>
 <trans-unit id="se93a3eaf86201ae7">
   <source>Shift</source>
+  <target>Shift</target>
   <note from="lit-localize">Shift keycap</note>
 </trans-unit>
 <trans-unit id="s8af61807443f32a4">

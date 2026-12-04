@@ -301,6 +301,70 @@
   <target>ไม่มีรายการ</target>
   <note from="lit-localize">Tile grid empty state</note>
 </trans-unit>
+<trans-unit id="sffe658769ef2043a">
+  <source>Toggle recording</source>
+  <target>สลับการบันทึก</target>
+</trans-unit>
+<trans-unit id="s78bd3b43bc2cb129">
+  <source>Pan up</source>
+  <target>เลื่อนขึ้น</target>
+</trans-unit>
+<trans-unit id="s507c76c1ae495405">
+  <source>Pan left</source>
+  <target>เลื่อนไปทางซ้าย</target>
+</trans-unit>
+<trans-unit id="sa63f747f2ccbc530">
+  <source>Pan down</source>
+  <target>เลื่อนลง</target>
+</trans-unit>
+<trans-unit id="sf141fba79169339e">
+  <source>Pan right</source>
+  <target>เลื่อนไปทางขวา</target>
+</trans-unit>
+<trans-unit id="sc65ea2cf2f21a13a">
+  <source>Zoom out</source>
+  <target>ซูมออก</target>
+</trans-unit>
+<trans-unit id="s236ae937cbcd6a39">
+  <source>Zoom in</source>
+  <target>ซูมเข้า</target>
+</trans-unit>
+<trans-unit id="sf993c3199fefcb9c">
+  <source>Alt</source>
+  <target>Alt</target>
+</trans-unit>
+<trans-unit id="s0c151719aac0996b">
+  <source>Cmd</source>
+  <target>Cmd</target>
+</trans-unit>
+<trans-unit id="s6fb3409caa74b0a4">
+  <source>Ctrl</source>
+  <target>Ctrl</target>
+</trans-unit>
+<trans-unit id="s4c2d0cfb7b2ad46f">
+  <source>Click</source>
+  <target>คลิก</target>
+</trans-unit>
+<trans-unit id="se93a3eaf86201ae7">
+  <source>Shift</source>
+  <target>Shift</target>
+</trans-unit>
+<trans-unit id="s8af61807443f32a4">
+  <source>Actions</source>
+  <target>การทำงาน</target>
+</trans-unit>
+<trans-unit id="layers-reset-label">
+  <source>Reset layers</source>
+  <target>รีเซ็ตเลเยอร์</target>
+</trans-unit>
+<trans-unit id="layers-reset-heading">
+  <source>Reset layers?</source>
+  <target>รีเซ็ตเลเยอร์หรือไม่</target>
+</trans-unit>
+<trans-unit id="layers-reset-cancel">
+  <source>Cancel</source>
+  <target>ยกเลิก</target>
+</trans-unit>
 </body>
 </file>
 </xliff>
