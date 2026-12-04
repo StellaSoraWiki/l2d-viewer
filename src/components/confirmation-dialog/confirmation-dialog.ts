@@ -13,12 +13,12 @@ export class StellarConfirmationDialog extends LitElement {
   static override styles = css`
     dialog {
       box-sizing: border-box;
-      inline-size: 20rem;
+      inline-size: 16rem;
       max-inline-size: calc(100% - 24px);
       max-block-size: calc(100% - 24px);
       padding: 16px;
       border: 0;
-      border-radius: var(--stellar-radius-panel);
+      border-radius: var(--stellar-radius-base);
       background: var(--stellar-base);
       color: var(--stellar-foreground);
       box-shadow: var(--stellar-elevation-2-shadow);
@@ -30,22 +30,21 @@ export class StellarConfirmationDialog extends LitElement {
     }
 
     dialog::backdrop {
-      background: var(--stellar-shadow);
+      background: color-mix(in oklab, var(--stellar-base) 50%, transparent);
       overflow: hidden;
       overscroll-behavior: contain;
     }
 
     h1 {
       margin: 0 0 16px;
-      font: inherit;
-      font-weight: 600;
+      font-size: 1.375rem;
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 4px;
     }
   `;
 
