@@ -21,6 +21,8 @@ export class StellarShortcutsDialog extends LitElement {
 
   @query("dialog") private dialog!: HTMLDialogElement;
   @query(".results") private results!: HTMLElement;
+  @query("input") private searchInput!: HTMLInputElement;
+  @query("button") private closeButton!: HTMLButtonElement;
 
   private stopPositioning?: () => void;
 
@@ -39,7 +41,7 @@ export class StellarShortcutsDialog extends LitElement {
       background: linear-gradient(var(--stellar-base), var(--stellar-base)), var(--stellar-canvas);
       color: var(--stellar-foreground);
       box-shadow: 0 8px 32px var(--stellar-shadow);
-      overflow: hidden;
+      overflow: auto;
     }
 
     dialog[open] {
@@ -47,7 +49,7 @@ export class StellarShortcutsDialog extends LitElement {
       flex-direction: column;
     }
 
-    dialog:modal, .results {
+    dialog:modal {
       overscroll-behavior: contain;
     }
 
@@ -59,6 +61,7 @@ export class StellarShortcutsDialog extends LitElement {
 
     header {
       display: grid;
+      flex-shrink: 0;
       gap: 8px;
       padding: 8px 12px;
     }
@@ -76,6 +79,7 @@ export class StellarShortcutsDialog extends LitElement {
 
     h1 {
       font-size: 1.125rem;
+      overflow-wrap: anywhere;
     }
 
     h2 {
@@ -116,6 +120,7 @@ export class StellarShortcutsDialog extends LitElement {
 
     input {
       background: transparent;
+      min-inline-size: 0;
       border-radius: var(--stellar-radius-full);
       padding-inline: 8px 12px;
     }
@@ -128,7 +133,8 @@ export class StellarShortcutsDialog extends LitElement {
 
     .results {
       overflow: auto;
-      min-block-size: 0;
+      /* In short embeds the dialog can scroll to reveal the results. */
+      min-block-size: min(4rem, var(--dialog-height));
       padding: 0 12px 12px;
     }
 
@@ -179,7 +185,7 @@ export class StellarShortcutsDialog extends LitElement {
     return this.dialog?.open ?? false;
   }
 
-  show(anchor: HTMLElement): void {
+  show(anchor: HTMLElement, focusSearch: boolean): void {
     if (this.open || !this.dialog?.isConnected) return;
 
     this.stopPositioning?.();
@@ -203,7 +209,10 @@ export class StellarShortcutsDialog extends LitElement {
       style.setProperty("--dialog-height", `${Math.max(0, height - 12)}px`);
     };
     position();
+    this.dialog.scrollTop = 0;
     this.results.scrollTop = 0;
+    this.searchInput.autofocus = focusSearch;
+    this.closeButton.autofocus = !focusSearch;
     this.dialog.showModal();
 
     const observer = new ResizeObserver(position);

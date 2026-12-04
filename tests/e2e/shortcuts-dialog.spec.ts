@@ -24,7 +24,8 @@ test("opens keyboard shortcuts only from inside the viewer and restores focus", 
   await page.keyboard.press("Control+/");
   await expect(dialog).toBeVisible();
   const search = dialog.getByRole("searchbox", { name: "Search shortcuts" });
-  await search.fill("screen");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("screen");
   await expect(dialog.getByText("Screenshot", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Toggle fullscreen")).toBeVisible();
   await expect(dialog.getByText("Pan up")).toHaveCount(0);
@@ -42,6 +43,34 @@ test("opens keyboard shortcuts only from inside the viewer and restores focus", 
   await page.keyboard.press("Meta+/");
   await expect(dialog).toBeVisible();
   await expect(search).toHaveValue("");
+});
+
+test("keeps page controls out of the modal tab order", async ({ page }) => {
+  const viewer = await gotoViewer(page);
+  const viewport = viewer.getByTestId("viewport");
+  const trigger = viewer.getByRole("button", { name: "Keyboard shortcuts" });
+  const dialog = viewer.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const search = dialog.getByRole("searchbox");
+  const results = dialog.locator(".results");
+  const close = dialog.getByRole("button", { name: "Close" });
+
+  await trigger.click();
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(results).toBeFocused();
+
+  for (const key of ["Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    await expect(viewport).not.toBeFocused();
+    await expect(trigger).not.toBeFocused();
+  }
+  await viewport.evaluate(element => element.focus());
+  await expect(viewport).not.toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test("fits a compact embed and scrolls shortcuts below the controls", async ({ page }, testInfo) => {
@@ -79,4 +108,35 @@ test("fits a compact embed and scrolls shortcuts below the controls", async ({ p
   await close.click();
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+});
+
+test("keeps search inside a narrow embed and reveals results in a short embed", async ({ page }) => {
+  const viewer = await gotoViewer(page);
+  const viewport = viewer.getByTestId("viewport");
+  await viewer.evaluate(element => {
+    element.style.width = "140px";
+    element.style.height = "110px";
+  });
+  await viewport.focus();
+  await page.keyboard.press("Control+/");
+
+  const dialog = viewer.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const search = dialog.getByRole("searchbox");
+  const results = dialog.locator(".results");
+  await expect(search).toBeFocused();
+  const dialogBounds = (await dialog.boundingBox())!;
+  const searchBounds = (await search.boundingBox())!;
+  expect(searchBounds.x + searchBounds.width).toBeLessThan(dialogBounds.x + dialogBounds.width);
+
+  await page.keyboard.type("screen");
+  await page.keyboard.press("Tab");
+  await expect(results).toBeFocused();
+  const firstMatch = dialog.getByText("Screenshot", { exact: true });
+  await firstMatch.scrollIntoViewIfNeeded();
+  await expect(firstMatch).toBeInViewport();
+  const matchBounds = (await firstMatch.boundingBox())!;
+  expect(matchBounds.y + matchBounds.height).toBeLessThanOrEqual(dialogBounds.y + dialogBounds.height);
+
+  await page.keyboard.press("Escape");
+  await expect(viewport).toBeFocused();
 });
