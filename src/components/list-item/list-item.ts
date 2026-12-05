@@ -25,6 +25,10 @@ export class StellarListItem extends LitElement {
         box-shadow: inset 0 -1px var(--stellar-surface);
       }
 
+      :host(:last-child) .row {
+        box-shadow: none;
+      }
+
       .start {
         display: flex;
         flex-direction: column;

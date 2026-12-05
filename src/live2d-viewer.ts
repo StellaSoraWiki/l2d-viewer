@@ -27,6 +27,9 @@ import "./components/button/button.js";
 import "./components/button-group/button-group.js";
 import type { ButtonGroupChangeDetail } from "./components/button-group/button-group.js";
 import "./components/field/field.js";
+import "./components/shortcuts-dialog/shortcuts-dialog.js";
+import type { StellarShortcutsDialog } from "./components/shortcuts-dialog/shortcuts-dialog.js";
+import { searchViewerShortcuts } from "./shortcuts/shortcut-search.js";
 import "./components/playback-bar/playback-bar.js";
 import type { PlaybackLoopChangeEvent, PlaybackSeekEvent, StellarPlaybackBar } from "./components/playback-bar/playback-bar.js";
 import { loadCubismMotion } from "./playback/cubism-playback.js";
@@ -176,6 +179,8 @@ export class Live2DViewer extends LitElement {
   private app: Application | null = null;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @state() private playbackLoop = true;
+  @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSelection?: { group: string; value: string };
   private layersController?: LayersController;
@@ -696,7 +701,7 @@ export class Live2DViewer extends LitElement {
     this.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
     const activateCamera = (e: KeyboardEvent) => this.handleViewportKeydown(e);
     this.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (this.shortcutsDialog?.open || e.defaultPrevented || e.isComposing) return;
       if (this.findingLayer && e.key === "Escape" &&
         !e.composedPath().some(target => target instanceof HTMLDialogElement && target.open)) {
         e.preventDefault();
@@ -706,6 +711,10 @@ export class Live2DViewer extends LitElement {
       }
       if (this.finderChoices) return;
       dispatchViewerKey(e, this.enableArrowKeyPan, {
+        shortcuts: () => {
+          if (e.repeat) return false;
+          this.showShortcutsDialog(this, true);
+        },
         import: this.disableImportFile ? undefined : () => this.openImportFile(),
         record: () => { void this.toggleRecording(); },
         screenshot: () => { void this.captureScreenshot(); },
@@ -718,6 +727,15 @@ export class Live2DViewer extends LitElement {
         zoomOut: activateCamera,
       });
     }, { signal: this.abortController.signal });
+  }
+
+  private openShortcutsDialog(event: MouseEvent): void {
+    this.showShortcutsDialog(event.currentTarget as HTMLElement);
+  }
+
+  private showShortcutsDialog(invoker: HTMLElement = this, focusSearch = false): void {
+    this.handleViewportBlur();
+    this.shortcutsDialog?.showModal(invoker, focusSearch);
   }
 
   private updateView(): void {
@@ -1814,6 +1832,10 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
   </stellar-layers-panel>
 `) : null}
 
+<stellar-button part="button shortcuts-button" @click=${this.openShortcutsDialog}>
+  ${msg("Keyboard shortcuts")}
+</stellar-button>
+
 <!-- Credits -->
 <div class="panel credits" part="panel credits">
   <span part="credits-text">${msg(html`Based on <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D viewer</a>`, { id: "credits-based-on" })}</span>
@@ -1828,6 +1850,19 @@ ${this.finderChoices ? html`
     @finder-dismiss=${(event: CustomEvent<boolean>) => this.resetLayerFinder(event.detail)}
   ></stellar-layer-finder-menu>
 ` : null}
+<stellar-shortcuts-dialog
+  .heading=${msg("Keyboard shortcuts")}
+  .closeLabel=${msg("Close")}
+  .searchLabel=${msg("Search shortcuts")}
+  .emptyLabel=${msg("No matching shortcuts")}
+  .search=${this.shortcutSearch}
+  .groups=${searchViewerShortcuts(this.shortcutSearch, {
+    importEnabled: !this.disableImportFile,
+    arrowPanEnabled: this.enableArrowKeyPan,
+  })}
+  @shortcuts-search=${(event: CustomEvent<string>) => { this.shortcutSearch = event.detail; }}
+  @shortcuts-close=${() => { this.shortcutSearch = ""; }}
+></stellar-shortcuts-dialog>
 
 <input
   id="zipInput"
