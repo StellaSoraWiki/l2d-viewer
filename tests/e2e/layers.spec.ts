@@ -15,6 +15,7 @@ test("keeps the Layers heading and slotted actions aligned in a narrow embed", a
   const heading = header.getByRole("heading", { name: "Layers" });
   await expect(heading).toBeVisible();
   await expect(header.getByRole("button", { name: "Reset layers" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Highlight layers" })).toBeVisible();
 
   await panel.evaluate(el => {
     const action = document.createElement("button");
@@ -28,9 +29,10 @@ test("keeps the Layers heading and slotted actions aligned in a narrow embed", a
   const headingBox = (await heading.boundingBox())!;
   const actionBox = (await action.boundingBox())!;
   const headerBox = (await header.boundingBox())!;
+  const actionsBox = (await header.locator('[part="actions"]').boundingBox())!;
   expect(headingBox.x + headingBox.width).toBeLessThan(actionBox.x);
   expect(actionBox.x + actionBox.width).toBeCloseTo(headerBox.x + headerBox.width, 0);
-  expect(actionBox.y + actionBox.height / 2).toBeCloseTo(headingBox.y + headingBox.height / 2, 0);
+  expect(actionsBox.y + actionsBox.height / 2).toBeCloseTo(headingBox.y + headingBox.height / 2, 0);
 });
 
 test("confirms a layer reset and restores focus in a compact embed", async ({ page }) => {
@@ -200,24 +202,30 @@ for (const width of [800, 360]) {
     expect(Math.abs(panelHeight - controlsHeight * 0.9)).toBeLessThan(3);
 
     const list = panel.getByRole("list");
+    const scrollport = panel.getByRole("region", { name: "Layers" });
+    const header = panel.locator("stellar-panel-header");
+    await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(scrollport).toHaveCSS("scroll-snap-type", /^y(?: proximity)?$/);
+    await expect(scrollport).toHaveCSS("overscroll-behavior-y", "contain");
     const lastToggle = list.getByRole("button").last();
     await lastToggle.focus();
     await expect(lastToggle).toBeFocused();
     await expect(lastToggle).toBeInViewport({ ratio: 1 });
-    await expect(heading).toBeInViewport({ ratio: 1 });
-    expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(heading).not.toBeInViewport();
+    expect(await scrollport.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
 
-    await panel.evaluate(el => el.scrollIntoView({ block: "start" }));
-    const headingTop = (await heading.boundingBox())!.y;
+    // The heading and rows share a scrollport. Returning to the top reveals it.
+    await scrollport.evaluate(el => { el.scrollTop = 0; });
+    await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toBeInViewport({ ratio: 1 });
     await list.getByRole("button").first().focus();
     await expect(heading).toBeInViewport({ ratio: 1 });
-    expect((await heading.boundingBox())!.y).toBeCloseTo(headingTop, 0);
 
     await panel.evaluate(el => {
       el.layers = el.layers.slice(0, 1);
     });
     await expect(list.getByRole("listitem")).toHaveCount(1);
-    expect(await list.evaluate(el => el.scrollHeight)).toBe(await list.evaluate(el => el.clientHeight));
+    expect(await scrollport.evaluate(el => el.scrollHeight)).toBe(await scrollport.evaluate(el => el.clientHeight));
     expect(await panel.evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(panelHeight);
   });
 }

@@ -217,6 +217,10 @@
   <source>Duration</source>
   <target>Duration</target>
 </trans-unit>
+<trans-unit id="layer-preview-toggle">
+  <source>Highlight layers</source>
+  <target>Highlight layers</target>
+</trans-unit>
 <trans-unit id="layers-heading">
   <source>Layers</source>
   <target>Layers</target>

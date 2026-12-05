@@ -81,6 +81,7 @@
 'layers-reset-cancel': `取消`,
 'layers-reset-heading': `重置图层？`,
 'layers-reset-label': `重置图层`,
+'layer-preview-toggle': `高亮图层`,
 's236ae937cbcd6a39': `放大`,
 's4c2d0cfb7b2ad46f': `点击`,
 's507c76c1ae495405': `向左平移`,
