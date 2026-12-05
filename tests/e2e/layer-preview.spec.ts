@@ -59,6 +59,11 @@ test("previews one layer by hover or keyboard and excludes it from captures", as
   const normal = await displayFrame();
   const cleanScreenshot = await screenshot();
   await toggle.click();
+  await row.locator(".layer-name").hover();
+  await page.mouse.down();
+  await page.mouse.move(1, 1);
+  await expect(highlighted).toHaveCount(0);
+  await page.mouse.up();
   await row.hover();
   await expect(row).toHaveAttribute("data-previewed", "");
   expect(await displayFrame()).not.toBe(normal);

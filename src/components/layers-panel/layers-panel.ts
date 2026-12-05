@@ -327,6 +327,8 @@ export class StellarLayersPanel extends LitElement {
   };
 
   private startPreviewSweep(event: PointerEvent, id: string): void {
+    if (event.pointerType !== "touch") return;
+
     this.sweep.start(event, id, this.list, {
       visit: id => this.emitPreviewIntent({ source: "sweep", id }),
       revisit: true,
