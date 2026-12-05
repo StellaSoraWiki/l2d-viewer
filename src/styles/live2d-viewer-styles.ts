@@ -176,6 +176,7 @@ export const live2DViewerStyles = css`
   }
 
   .credits {
+    min-height: calc(var(--controls-visible-height) * 0.5);
     word-wrap: anywhere;
     scroll-snap-align: end;
   }
