@@ -18,6 +18,7 @@ export interface ShortcutDefinition {
   group: keyof typeof shortcutGroups;
   label: () => string;
   bindings: readonly ShortcutBinding[];
+  allowInEditable?: boolean;
   cameraDelta?: readonly [x: number, y: number, zoom: number];
 }
 
@@ -41,6 +42,13 @@ export const viewerShortcuts = [
     id: "cycleLayer", group: "actions",
     label: () => msg("Cycle layers at pointer", { id: "layer-finder-cycle" }),
     bindings: [cycleLayerBinding],
+  },
+  {
+    id: "shortcuts", group: "actions", label: () => msg("Keyboard shortcuts"), allowInEditable: true,
+    bindings: [
+      { kind: "key", key: "/", required: ["ctrlKey"] },
+      { kind: "key", key: "/", required: ["metaKey"] },
+    ],
   },
   {
     id: "panUp", group: "camera", label: () => msg("Pan up"), cameraDelta: [0, 1, 0],
@@ -115,16 +123,19 @@ export function getShortcutHint(id: ViewerShortcutId): string[] {
 }
 
 export function matchViewerKeys(event: KeyboardEvent, enableArrowKeyPan: boolean): ViewerShortcutId[] {
-  if (event.composedPath().some(target =>
+  const editing = event.composedPath().some(target =>
     target instanceof HTMLElement &&
     (target.matches("input, textarea, select") || target.isContentEditable)
-  )) return [];
+  );
 
   // Physical camera codes and character-based actions can overlap on other layouts.
-  return viewerShortcuts.filter(shortcut => shortcut.bindings.some(binding =>
-    (binding.kind !== "code" || !binding.arrowPan || enableArrowKeyPan) &&
-    matchesShortcut(binding, event)
-  )).map(shortcut => shortcut.id);
+  return viewerShortcuts.filter(shortcut =>
+    (!editing || ("allowInEditable" in shortcut && shortcut.allowInEditable)) &&
+    shortcut.bindings.some(binding =>
+      (binding.kind !== "code" || !binding.arrowPan || enableArrowKeyPan) &&
+      matchesShortcut(binding, event)
+    )
+  ).map(shortcut => shortcut.id);
 }
 
 export function dispatchViewerKey(

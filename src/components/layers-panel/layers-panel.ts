@@ -298,6 +298,7 @@ export class StellarLayersPanel extends LitElement {
           inputmode="numeric"
           aria-label=${msg(str`Opacity percent for ${layer.name}`, { id: "layer-opacity" })}
           .value=${String(Math.round(layer.opacity * 100))}
+          @scrub=${(event: Event) => this.commitOpacity(event, layer)}
           @change=${(event: Event) => this.commitOpacity(event, layer)}
           @keydown=${this.handleOpacityKeydown}
         >
