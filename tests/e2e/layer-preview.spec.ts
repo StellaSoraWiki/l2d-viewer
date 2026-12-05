@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import type { Application } from "pixi.js";
 import type { CubismInternalModel, Live2DModel } from "untitled-pixi-live2d-engine/cubism";
+import type { StellarLayersPanel } from "../../src/components/layers-panel/layers-panel";
 import type { Live2DViewer } from "../../src/live2d-viewer";
 import { loadFixture, supportsWebMRecording } from "./helpers";
 
@@ -9,6 +10,50 @@ type ViewerRuntime = {
   app: Application;
   currentModel: Live2DModel<CubismInternalModel>;
 };
+
+test("resizes layer rows in both directions and skips motion when requested", async ({ page }) => {
+  await loadFixture(page);
+  const viewer = page.getByTestId("viewer");
+  const panel = viewer.locator("stellar-layers-panel");
+  const toggle = panel.getByRole("button", { name: "Highlight layers" });
+
+  const toggleAndMeasure = () => toggle.evaluate(async button => {
+    const panel = (button.getRootNode() as ShadowRoot).host.getRootNode() as ShadowRoot;
+    const layers = panel.host as StellarLayersPanel;
+    const viewer = (layers.getRootNode() as ShadowRoot).host as Live2DViewer;
+    const list = panel.querySelector("stellar-list")!;
+    const row = list.querySelectorAll("stellar-list-item")[1];
+    const measure = () => {
+      const { top, height } = row.getBoundingClientRect();
+      return { top: top - list.getBoundingClientRect().top, height };
+    };
+    const before = measure();
+    (button as HTMLButtonElement).click();
+    await viewer.updateComplete;
+    await layers.updateComplete;
+    await new Promise(requestAnimationFrame);
+    const animation = row.getAnimations()[0];
+    if (animation) animation.currentTime = 0;
+    const start = measure();
+    animation?.finish();
+    return { before, start, end: measure(), animated: !!animation };
+  });
+
+  for (const direction of [1, -1]) {
+    const { before, start, end, animated } = await toggleAndMeasure();
+    expect(animated).toBe(true);
+    expect(start.top).toBeCloseTo(before.top, 1);
+    expect(start.height).toBeCloseTo(before.height, 1);
+    expect(direction * (end.top - before.top)).toBeGreaterThan(0);
+    expect(direction * (end.height - before.height)).toBeGreaterThan(0);
+  }
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { before, start, end, animated } = await toggleAndMeasure();
+  expect(animated).toBe(false);
+  expect(start).toEqual(end);
+  expect(end.height).toBeGreaterThan(before.height);
+});
 
 test("previews one layer by hover or keyboard and excludes it from captures", async ({ page, hasTouch }) => {
   test.skip(hasTouch, "Uses a mouse and keyboard");
@@ -146,6 +191,10 @@ test("sweeps directly across layer names and preserves scrolling when preview is
   const toggle = panel.getByRole("button", { name: "Highlight layers" });
   await toggle.tap();
   const first = rows.first().locator(".layer-name");
+  await rows.first().evaluate(async row => {
+    await new Promise(requestAnimationFrame);
+    await Promise.all(row.getAnimations().map(animation => animation.finished));
+  });
   const target = (await first.boundingBox())!;
   const rowWidth = (await rows.first().boundingBox())!.width;
   expect(target.width).toBeGreaterThan(rowWidth / 2);
