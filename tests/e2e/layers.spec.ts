@@ -15,6 +15,8 @@ test("keeps the Layers heading and slotted actions aligned in a narrow embed", a
   const heading = header.getByRole("heading", { name: "Layers" });
   await expect(heading).toBeVisible();
   await expect(header.getByRole("button", { name: "Reset layers" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Find layer in viewport" })).toBeVisible();
+  const headingHeight = (await heading.boundingBox())!.height;
 
   await panel.evaluate(el => {
     const action = document.createElement("button");
@@ -30,7 +32,9 @@ test("keeps the Layers heading and slotted actions aligned in a narrow embed", a
   const headerBox = (await header.boundingBox())!;
   expect(headingBox.x + headingBox.width).toBeLessThan(actionBox.x);
   expect(actionBox.x + actionBox.width).toBeCloseTo(headerBox.x + headerBox.width, 0);
-  expect(actionBox.y + actionBox.height / 2).toBeCloseTo(headingBox.y + headingBox.height / 2, 0);
+  expect(headingBox.height).toBe(headingHeight);
+  expect(headingBox.y + headingBox.height / 2).toBeCloseTo(headerBox.y + headerBox.height / 2, 0);
+  expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(headerBox.y + headerBox.height);
 });
 
 test("confirms a layer reset and restores focus in a compact embed", async ({ page }) => {
