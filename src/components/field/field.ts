@@ -6,6 +6,22 @@ import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
 
 let fieldId = 0;
 
+const scrubThreshold = 5;
+const pixelsPerStep = 4;
+
+interface ScrubGesture {
+  frame: HTMLElement;
+  pointerId: number;
+  distance: number;
+  startX: number;
+  startY: number;
+  startValue: string;
+  pointerType: string;
+  viewportWidth: number;
+  stepper: HTMLInputElement;
+  axis?: "horizontal" | "vertical";
+}
+
 @customElement("stellar-field")
 export class StellarField extends LitElement {
   static formAssociated = true;
@@ -37,6 +53,16 @@ export class StellarField extends LitElement {
 
     .label {
       display: contents;
+    }
+
+    .field[data-scrubbable] {
+      touch-action: pan-y;
+      touch-action: pan-y pinch-zoom;
+      cursor: ew-resize;
+    }
+
+    .field[data-scrubbable] input:not(:focus) {
+      cursor: inherit;
     }
 
     input {
@@ -90,6 +116,7 @@ export class StellarField extends LitElement {
   @property({ type: String }) min = "";
   @property({ type: String }) max = "";
   @property({ type: String }) step = "";
+  @property({ type: Boolean }) scrubbable = true;
   @property({ type: String }) autocomplete = "";
   @property({ type: String }) inputmode = "";
   @property({ type: String }) pattern = "";
@@ -105,13 +132,23 @@ export class StellarField extends LitElement {
   private readonly internals: ElementInternals | null = this.attachFormInternals();
   private initialValue = "";
   private fieldsetDisabled = false;
+  private scrubGesture?: ScrubGesture;
+  private pointerLockListeners?: AbortController;
+  private suppressPointerClick = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.initialValue = this.value;
   }
 
+  override disconnectedCallback(): void {
+    this.finishScrub();
+    super.disconnectedCallback();
+    this.suppressPointerClick = false;
+  }
+
   override updated(): void {
+    if (!this.canScrub) this.finishScrub();
     this.syncAriaReferences();
     this.syncFormValue();
   }
@@ -162,6 +199,177 @@ export class StellarField extends LitElement {
     if (!event.composed) {
       this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     }
+  }
+
+  private get canScrub(): boolean {
+    return this.scrubbable && this.type === "number" && !this.isDisabled && !this.readOnly;
+  }
+
+  private startScrub(event: PointerEvent): void {
+    if (!event.isPrimary || event.button !== 0 || this.scrubGesture) return;
+    this.suppressPointerClick = false;
+    if (!this.canScrub) return;
+
+    const input = this.inputElement;
+    // A focused input keeps its native caret and selection behavior.
+    if (input.matches(":focus") && event.composedPath().includes(input)) return;
+
+    // Capture on the shared frame, which stays mounted when the value updates.
+    const frame = event.currentTarget as HTMLElement;
+    frame.setPointerCapture(event.pointerId);
+    if (!frame.hasPointerCapture(event.pointerId)) return;
+
+    // Use native stepping against the starting value on each move.
+    const stepper = input.cloneNode() as HTMLInputElement;
+    if (stepper.step.toLowerCase() === "any") stepper.step = "1";
+    this.scrubGesture = {
+      frame,
+      distance: 0,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startValue: input.value,
+      pointerType: event.pointerType,
+      viewportWidth: frame.ownerDocument.documentElement.clientWidth,
+      stepper,
+    };
+    // Defer focus until the gesture resolves as a click or tap.
+    event.preventDefault();
+  }
+
+  private moveScrub(event: PointerEvent): void {
+    const gesture = this.scrubGesture;
+    if (!gesture || gesture.pointerId !== event.pointerId || !this.canScrub) return;
+
+    if (this.hasScrubLock(gesture)) return;
+
+    const dx = event.clientX - gesture.startX;
+    const dy = event.clientY - gesture.startY;
+    if (!gesture.axis) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < scrubThreshold) return;
+      gesture.axis = Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+      this.suppressPointerClick = true;
+      if (gesture.axis === "horizontal" && event.pointerType === "mouse") {
+        this.requestScrubLock(gesture);
+      }
+    }
+    if (gesture.axis !== "horizontal") return;
+
+    gesture.distance = dx;
+    this.applyScrub(gesture);
+  }
+
+  private requestScrubLock(gesture: ScrubGesture): void {
+    const { frame } = gesture;
+    const document = frame.ownerDocument;
+    if (!frame.requestPointerLock || document.pointerLockElement || this.pointerLockListeners) return;
+
+    const listeners = new AbortController();
+    this.pointerLockListeners = listeners;
+    const cleanup = () => {
+      listeners.abort();
+      if (this.pointerLockListeners === listeners) this.pointerLockListeners = undefined;
+    };
+    let acquired = false;
+    document.addEventListener("pointerlockchange", () => {
+      if (this.hasScrubLock(gesture)) {
+        acquired = true;
+        // The browser can grant the lock after a short drag has ended.
+        if (this.scrubGesture !== gesture) document.exitPointerLock();
+      } else if (acquired) {
+        cleanup();
+        if (this.scrubGesture === gesture) this.finishScrub();
+      }
+    }, { signal: listeners.signal });
+    document.addEventListener("pointerlockerror", cleanup, { signal: listeners.signal, once: true });
+    document.defaultView?.addEventListener("blur", () => {
+      if (this.scrubGesture === gesture) this.finishScrub();
+    }, { signal: listeners.signal });
+    try {
+      // Older implementations return void and report errors through pointerlockerror.
+      frame.requestPointerLock()?.catch(cleanup);
+    } catch {
+      cleanup();
+    }
+  }
+
+  private hasScrubLock(gesture: ScrubGesture): boolean {
+    return (this.renderRoot as ShadowRoot).pointerLockElement === gesture.frame;
+  }
+
+  private moveLockedScrub(event: MouseEvent): void {
+    const gesture = this.scrubGesture;
+    if (!gesture || !this.canScrub || !this.hasScrubLock(gesture)) return;
+    if (!(event.buttons & 1) || !event.movementX) return;
+    gesture.distance += event.movementX;
+    this.applyScrub(gesture);
+  }
+
+  private applyScrub(gesture: ScrubGesture): void {
+    const { stepper, startValue } = gesture;
+    stepper.value = startValue;
+    if (stepper.validity.rangeUnderflow) stepper.value = stepper.min;
+    if (stepper.validity.rangeOverflow) stepper.value = stepper.max;
+    let steps = Math.trunc(gesture.distance / pixelsPerStep);
+    const start = stepper.valueAsNumber;
+    const boundText = gesture.distance < 0 ? stepper.min : stepper.max;
+    const bound = Number(boundText);
+    const step = Number(stepper.step) || 1;
+    // The last reachable CSS pixel is just inside each viewport edge.
+    const available = gesture.distance < 0 ? gesture.startX - 1 : gesture.viewportWidth - gesture.startX - 1;
+    if (gesture.pointerType !== "mouse" && boundText !== "" && Number.isFinite(start) &&
+        Number.isFinite(bound) && step > 0 && available > 0) {
+      const stepsToBound = Math.ceil(Math.abs(bound - start) / step);
+      const scaledSteps = Math.round(Math.abs(gesture.distance) / available * stepsToBound);
+      steps = Math.sign(gesture.distance) * Math.max(Math.abs(steps), scaledSteps);
+    }
+    if (steps > 0) stepper.stepUp(steps);
+    if (steps < 0) stepper.stepDown(-steps);
+    if (stepper.value === this.inputElement.value) return;
+
+    this.inputElement.value = stepper.value;
+    this.inputElement.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("scrub", { bubbles: true, composed: true }));
+  }
+
+  private endScrub(event: PointerEvent): void {
+    const gesture = this.scrubGesture;
+    if (!gesture || gesture.pointerId !== event.pointerId || event.target !== event.currentTarget) return;
+    if (event.type === "lostpointercapture" && this.hasScrubLock(gesture)) return;
+    this.finishScrub();
+    if (!gesture.axis && event.type === "pointerup" && event.pointerType === "touch" && this.canScrub) {
+      // A touch tap can end without a follow-up click.
+      this.focus();
+    }
+  }
+
+  private endLockedScrub(event: MouseEvent): void {
+    if (event.button === 0 && this.scrubGesture && this.hasScrubLock(this.scrubGesture)) {
+      this.finishScrub();
+    }
+  }
+
+  private finishScrub(): void {
+    const gesture = this.scrubGesture;
+    if (!gesture) return;
+    this.scrubGesture = undefined;
+    const { frame, pointerId } = gesture;
+    if (this.hasScrubLock(gesture)) frame.ownerDocument.exitPointerLock();
+    if (frame.hasPointerCapture(pointerId)) frame.releasePointerCapture(pointerId);
+    if (this.isConnected && gesture.axis === "horizontal" && this.inputElement.value !== gesture.startValue) {
+      this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    }
+  }
+
+  private handleFieldClick(event: MouseEvent): void {
+    if (!this.canScrub) return;
+    if (this.suppressPointerClick && event.detail !== 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.suppressPointerClick = false;
+      return;
+    }
+    this.focus();
   }
 
   private syncFormValue(): void {
@@ -283,7 +491,19 @@ export class StellarField extends LitElement {
     `;
 
     return html`
-      <div class="field" part="field">
+      <div
+        class="field"
+        part="field"
+        ?data-scrubbable=${this.canScrub}
+        @pointerdown=${this.startScrub}
+        @pointermove=${this.moveScrub}
+        @mousemove=${this.moveLockedScrub}
+        @mouseup=${this.endLockedScrub}
+        @pointerup=${this.endScrub}
+        @pointercancel=${this.endScrub}
+        @lostpointercapture=${this.endScrub}
+        @click=${this.handleFieldClick}
+      >
         <slot name="start" part="start"></slot>
         ${this.label
           ? html`<label class="label" for=${this.inputId} part="label">${this.label}${input}</label>`
