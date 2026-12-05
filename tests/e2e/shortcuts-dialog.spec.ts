@@ -140,3 +140,20 @@ test("keeps search inside a narrow embed and reveals results in a short embed", 
   await page.keyboard.press("Escape");
   await expect(viewport).toBeFocused();
 });
+
+test("keeps shortcut labels and bindings separate and omits final dividers", async ({ page }) => {
+  const viewer = await gotoViewer(page);
+  await viewer.evaluate(element => { element.style.width = "320px"; });
+  await viewer.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  const dialog = viewer.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const lists = dialog.locator("stellar-list");
+  for (const list of await lists.all()) {
+    const rows = list.locator("stellar-list-item");
+    await expect(rows.last().locator(".row")).toHaveCSS("box-shadow", "none");
+    for (const row of await rows.all()) {
+      const label = (await row.locator('[slot="label"]').boundingBox())!;
+      const bindings = (await row.locator('.bindings').boundingBox())!;
+      expect(label.x + label.width <= bindings.x || label.y + label.height <= bindings.y).toBe(true);
+    }
+  }
+});

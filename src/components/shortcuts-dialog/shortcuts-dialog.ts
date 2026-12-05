@@ -78,6 +78,23 @@ export class StellarShortcutsDialog extends StellarDialog {
       min-block-size: 0;
     }
 
+    stellar-list-item::part(row) {
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      padding-block: 4px;
+    }
+
+    stellar-list-item::part(start) {
+      flex: 1 1 12rem;
+    }
+
+    stellar-list-item::part(end) {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      margin-inline-start: auto;
+    }
+
+    stellar-list-item > [slot="label"],
     stellar-list-item::part(label) {
       white-space: normal;
       overflow-wrap: anywhere;
@@ -88,7 +105,7 @@ export class StellarShortcutsDialog extends StellarDialog {
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 4px 8px;
-      max-inline-size: 55%;
+      max-inline-size: 100%;
     }
 
     .binding {
