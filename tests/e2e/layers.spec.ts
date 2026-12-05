@@ -199,7 +199,7 @@ for (const width of [800, 360]) {
 
     const controlsHeight = await controls.evaluate(el => el.clientHeight);
     const panelHeight = await panel.evaluate(el => el.getBoundingClientRect().height);
-    expect(Math.abs(panelHeight - controlsHeight * 0.9)).toBeLessThan(3);
+    expect(Math.abs(panelHeight - controlsHeight)).toBeLessThan(3);
 
     const list = panel.getByRole("list");
     const scrollport = panel.getByRole("region", { name: "Layers" });

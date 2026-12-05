@@ -314,7 +314,7 @@ export const live2DViewerStyles = css`
   }
 
   stellar-layers-panel {
-    --layers-max-height: calc(var(--controls-visible-height) * 0.9);
+    --layers-max-height: var(--controls-visible-height);
   }
 
   #status {
