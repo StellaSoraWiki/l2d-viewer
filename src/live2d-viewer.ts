@@ -1705,6 +1705,7 @@ export class Live2DViewer extends LitElement {
       type="number"
       aria-label=${msg('Pan X', { desc: 'Input field label' })}
       title=${msg('Pan X', { desc: 'Input field label' })}
+      .scrubDelta=${(delta: number) => delta * 10}
       .value=${this.panX.toString()}
       @input=${(e: Event) => {
         this.panX = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
@@ -1716,6 +1717,7 @@ export class Live2DViewer extends LitElement {
       type="number"
       aria-label=${msg('Pan Y', { desc: 'Input field label' })}
       title=${msg('Pan Y', { desc: 'Input field label' })}
+      .scrubDelta=${(delta: number) => delta * 10}
       .value=${this.panY.toString()}
       @input=${(e: Event) => {
         this.panY = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
@@ -1729,6 +1731,7 @@ export class Live2DViewer extends LitElement {
       step="0.05"
       aria-label=${msg('Scale', { desc: 'Input field label' })}
       title=${msg('Scale', { desc: 'Input field label' })}
+      .scrubDelta=${(delta: number, start: number) => start * Math.expm1(Math.LN2 * delta)}
       .value=${this.scale.toString()}
       @input=${(e: Event) => {
         this.scale = Number.parseFloat((e.target as HTMLInputElement).value) || 0.9;
