@@ -34,7 +34,14 @@ function cameraKey(code: string, keycap: string, options: { arrowPan?: boolean; 
   return { kind: "code", code, keycap, allowExtraShift: true, ...options } as const;
 }
 
+export const cycleLayerBinding = { kind: "click", button: 0, required: ["ctrlKey", "altKey"] } as const;
+
 export const viewerShortcuts = [
+  {
+    id: "cycleLayer", group: "actions",
+    label: () => msg("Cycle layers at pointer", { id: "layer-finder-cycle" }),
+    bindings: [cycleLayerBinding],
+  },
   {
     id: "panUp", group: "camera", label: () => msg("Pan up"), cameraDelta: [0, 1, 0],
     bindings: [cameraKey("KeyW", "W"), cameraKey("ArrowUp", "↑", { arrowPan: true, showInHint: false })],
