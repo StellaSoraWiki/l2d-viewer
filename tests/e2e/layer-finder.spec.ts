@@ -21,7 +21,7 @@ async function overlappingArtwork(viewer: Locator) {
   });
 }
 
-test("finds and cycles visible layers while keeping the camera fixed", async ({ page }) => {
+test("finds and cycles visible layers while keeping the camera fixed", async ({ page, browserName, isMobile }) => {
   await page.setViewportSize({ width: 1150, height: 850 });
   await loadFixture(page);
   const viewer = page.getByTestId("viewer");
@@ -98,7 +98,11 @@ test("finds and cycles visible layers while keeping the camera fixed", async ({ 
   await expect(row).toHaveAttribute("data-layer-id", ids[1]);
   const camera = () => viewer.evaluate(el => [el.panX, el.panY, el.scale]);
   const initialCamera = await camera();
-  await page.mouse.wheel(0, -120);
+  if (browserName === "webkit" && isMobile) {
+    await viewport.dispatchEvent("wheel", { deltaY: -120, cancelable: true });
+  } else {
+    await page.mouse.wheel(0, -120);
+  }
   await viewport.focus();
   await page.keyboard.press("d");
   expect(await camera()).toEqual(initialCamera);
