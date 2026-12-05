@@ -109,6 +109,9 @@ importers:
 
   .:
     dependencies:
+      '@lit-labs/motion':
+        specifier: 1.1.0
+        version: 1.1.0
       '@lit/localize':
         specifier: ^0.12.2
         version: 0.12.2
@@ -170,6 +173,9 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@lit-labs/motion@1.1.0':
+    resolution: {integrity: sha512-ZIVr97dCfOCXWwHczsZ/46BCia+uEjZ15sDTo2cY9L61sWWjngvV80CXn2NPjcb/cl7LJpPJXhFOLYNlXKzKJA==}
 
   '@lit-labs/ssr-dom-shim@1.6.0':
     resolution: {integrity: sha512-VHb0ALPMTlgKjM6yIxxoQNnpKyUKLD04VzeQdsiXkMqkvYlAHxq9glGLmgbb889/1GsohSOAjvQYoiBppXFqrQ==}
@@ -904,6 +910,9 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
+  wobble@1.5.1:
+    resolution: {integrity: sha512-vQD1uu0yXhZWfQJKVf2UVNb3AVnD0qXAbcIqG6Aw02ABLVm77xz6KcLuduWSwOiOMNh8TjZqouZsHTJWTdLwVQ==}
+
 snapshots:
 
   '@emnapi/core@2.0.0-beta.2':
@@ -930,6 +939,11 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@lit-labs/motion@1.1.0':
+    dependencies:
+      lit: 3.3.3
+      wobble: 1.5.1
 
   '@lit-labs/ssr-dom-shim@1.6.0': {}
 
@@ -1477,3 +1491,5 @@ snapshots:
       - msw
 
   why-is-node-running@3.2.1: {}
+
+  wobble@1.5.1: {}

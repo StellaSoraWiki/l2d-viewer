@@ -1,3 +1,4 @@
+import { animate, AnimateController } from "@lit-labs/motion";
 import { localized, msg, str } from "@lit/localize";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
@@ -30,6 +31,13 @@ export class StellarLayersPanel extends LitElement {
   @query("stellar-list") private list!: HTMLElement;
 
   private readonly sweep = new LayerSweep();
+  private readonly rowMotion = new AnimateController(this, {
+    defaultOptions: {
+      properties: ["top", "height"],
+      // Material 3 Expressive Fast Spatial web curve.
+      keyframeOptions: { duration: 350, easing: "cubic-bezier(0.42, 1.67, 0.21, 0.90)" },
+    },
+  });
 
   @property({ type: Boolean }) previewEnabled = false;
   @property({ attribute: false }) previewLayerId?: string;
@@ -182,6 +190,7 @@ export class StellarLayersPanel extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("previewEnabled")) this.rowMotion.finish();
     if (!this.layers.length || (changed.has("previewEnabled") && !this.previewEnabled)) {
       this.sweep.cancel();
     }
@@ -254,6 +263,10 @@ export class StellarLayersPanel extends LitElement {
       <stellar-list-item
         role="listitem"
         data-layer-id=${layer.id}
+        ${animate(() => ({
+          guard: () => [this.previewEnabled],
+          disabled: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        }))}
         ?data-finder-highlight=${layer.id === this.highlightedLayer}
         title=${layer.name}
         ?data-hidden-layer=${!layer.visible}
