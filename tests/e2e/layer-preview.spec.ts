@@ -59,6 +59,11 @@ test("previews one layer by hover or keyboard and excludes it from captures", as
   const normal = await displayFrame();
   const cleanScreenshot = await screenshot();
   await toggle.click();
+  await row.locator(".layer-name").hover();
+  await page.mouse.down();
+  await page.mouse.move(1, 1);
+  await expect(highlighted).toHaveCount(0);
+  await page.mouse.up();
   await row.hover();
   await expect(row).toHaveAttribute("data-previewed", "");
   expect(await displayFrame()).not.toBe(normal);
@@ -127,7 +132,7 @@ test("sweeps directly across layer names and preserves scrolling when preview is
   const viewer = page.getByTestId("viewer");
   const panel = viewer.locator("stellar-layers-panel");
   await panel.evaluate(el => el.scrollIntoView({ block: "end" }));
-  const scrollport = panel.getByRole("region", { name: "Layers" });
+  const scrollport = panel.getByRole("list");
   const rows = panel.getByRole("listitem");
   const highlighted = panel.locator("[data-previewed]");
   const touch = await page.context().newCDPSession(page);
@@ -167,7 +172,6 @@ test("sweeps directly across layer names and preserves scrolling when preview is
   await send("touchMove", { x: start.x, y: Math.floor(bounds.y + bounds.height - 4) });
   await expect.poll(() => scrollport.evaluate(el => el.scrollTop)).toBeGreaterThan(44);
   await send("touchCancel");
-  await expect(scrollport).not.toHaveAttribute("data-sweeping");
   await expect(rows.first()).toHaveAttribute("data-previewed", "");
   await expect(panel.locator("[data-hidden-layer]")).toHaveCount(0);
   await expect(rows.nth(1).getByRole("spinbutton")).toHaveValue("100");

@@ -195,29 +195,35 @@ for (const width of [800, 360]) {
     const controls = viewer.getByTestId("controls");
     const panel = viewer.locator("stellar-layers-panel");
     const heading = panel.getByRole("heading", { name: "Layers" });
-    await heading.scrollIntoViewIfNeeded();
+    await panel.evaluate(el => el.scrollIntoView({ block: "start" }));
 
     const controlsHeight = await controls.evaluate(el => el.clientHeight);
     const panelHeight = await panel.evaluate(el => el.getBoundingClientRect().height);
-    expect(Math.abs(panelHeight - controlsHeight * 0.9)).toBeLessThan(3);
+    expect(Math.abs(panelHeight - controlsHeight)).toBeLessThan(3);
 
     const list = panel.getByRole("list");
     const scrollport = panel.getByRole("region", { name: "Layers" });
     const header = panel.locator("stellar-panel-header");
     await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(scrollport).toHaveCSS("scroll-snap-type", /^y(?: proximity)?$/);
-    await expect(scrollport).toHaveCSS("overscroll-behavior-y", "contain");
+    await expect(controls).toHaveCSS("scroll-snap-type", /^y(?: proximity)?$/);
+    await expect(header).toHaveCSS("scroll-snap-align", "start");
+    const snappedTop = await controls.evaluate(el => el.scrollTop);
+    expect(snappedTop).toBeGreaterThan(12);
+    await controls.evaluate((el, top) => el.scrollTo({ top: top - 12 }), snappedTop);
+    await expect.poll(() => controls.evaluate(el => el.scrollTop)).toBe(snappedTop);
+    await expect(scrollport).toHaveCSS("overflow-y", "visible");
+    await expect(list).toHaveCSS("scroll-snap-type", "none");
+    await expect(list.getByRole("listitem").first()).toHaveCSS("scroll-snap-align", "none");
+    await expect(list).toHaveCSS("overscroll-behavior-y", "contain");
     const lastToggle = list.getByRole("button").last();
     await lastToggle.focus();
     await expect(lastToggle).toBeFocused();
     await expect(lastToggle).toBeInViewport({ ratio: 1 });
-    await expect(heading).not.toBeInViewport();
-    expect(await scrollport.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-
-    // The heading and rows share a scrollport. Returning to the top reveals it.
-    await scrollport.evaluate(el => { el.scrollTop = 0; });
-    await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeInViewport({ ratio: 1 });
+    expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+
+    await list.evaluate(el => { el.scrollTop = 13; });
+    expect(await list.evaluate(el => el.scrollTop)).toBe(13);
     await list.getByRole("button").first().focus();
     await expect(heading).toBeInViewport({ ratio: 1 });
 
@@ -225,7 +231,7 @@ for (const width of [800, 360]) {
       el.layers = el.layers.slice(0, 1);
     });
     await expect(list.getByRole("listitem")).toHaveCount(1);
-    expect(await scrollport.evaluate(el => el.scrollHeight)).toBe(await scrollport.evaluate(el => el.clientHeight));
+    expect(await list.evaluate(el => el.scrollHeight)).toBe(await list.evaluate(el => el.clientHeight));
     expect(await panel.evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(panelHeight);
   });
 }

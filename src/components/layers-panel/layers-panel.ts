@@ -27,7 +27,6 @@ export class StellarLayersPanel extends LitElement {
   @property({ attribute: false }) layers: readonly ModelLayer[] = [];
   @query("stellar-confirmation-dialog") private resetDialog!: StellarConfirmationDialog;
 
-  @query("section") private scrollport!: HTMLElement;
   @query("stellar-list") private list!: HTMLElement;
 
   private readonly sweep = new LayerSweep();
@@ -54,24 +53,17 @@ export class StellarLayersPanel extends LitElement {
       flex-direction: column;
       gap: 4px;
       min-block-size: 0;
+    }
+
+    stellar-panel-header {
+      flex: none;
+      scroll-snap-align: start;
+    }
+
+    stellar-list {
+      min-block-size: 0;
       overflow: auto;
       overscroll-behavior-y: contain;
-      scroll-snap-type: y proximity;
-    }
-
-    section[data-sweeping] {
-      /* Each edge-scroll frame needs to advance by less than one row. */
-      scroll-snap-type: none;
-    }
-
-    stellar-panel-header,
-    stellar-list {
-      flex: none;
-    }
-
-    stellar-panel-header,
-    stellar-list-item {
-      scroll-snap-align: start;
     }
 
     h2 {
@@ -288,7 +280,7 @@ export class StellarLayersPanel extends LitElement {
           .pressed=${layer.visible}
           aria-label=${msg(str`Visibility for ${layer.name}`, { id: "layer-visibility" })}
           @pointerdown=${(event: PointerEvent) => {
-            this.sweep.start(event, layer.id, this.list, this.scrollport, {
+            this.sweep.start(event, layer.id, this.list, {
               visit: id => this.changeLayer({ id, visible: !layer.visible }),
             });
           }}
@@ -335,7 +327,9 @@ export class StellarLayersPanel extends LitElement {
   };
 
   private startPreviewSweep(event: PointerEvent, id: string): void {
-    this.sweep.start(event, id, this.list, this.scrollport, {
+    if (event.pointerType !== "touch") return;
+
+    this.sweep.start(event, id, this.list, {
       visit: id => this.emitPreviewIntent({ source: "sweep", id }),
       revisit: true,
       end: () => this.emitPreviewIntent({ source: "sweep" }),

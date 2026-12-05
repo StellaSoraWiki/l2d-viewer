@@ -64,7 +64,7 @@ test("sweeps across mixed rows and back with a fixed visibility", async ({ page 
 test("touch sweeps auto-scroll at both edges and stop on release or cancellation", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Requires Chromium touch input");
   const panel = await mountLayers(page);
-  const list = panel.getByRole("region", { name: "Layers" });
+  const list = panel.getByRole("list");
   const eyes = panel.getByRole("button", { name: "Visibility for Layer" });
   const bounds = (await list.boundingBox())!;
   const first = await center(eyes.nth(0));
@@ -86,8 +86,7 @@ test("touch sweeps auto-scroll at both edges and stop on release or cancellation
   await expect(eyes.nth(0)).toHaveAttribute("aria-pressed", "false");
 
   // Start the reverse sweep from a hidden row currently inside the scrollport.
-  const start = await panel.evaluate(el => {
-    const list = el.shadowRoot!.querySelector("section")!;
+  const start = await list.evaluate(list => {
     const { top, bottom } = list.getBoundingClientRect();
     const row = [...list.querySelectorAll("[data-hidden-layer]")].find(row => {
       const rect = row.getBoundingClientRect();
@@ -131,7 +130,7 @@ test("sweeps through a scrolling Layers list in a compact viewer embed", async (
     // Show the heading and a few rows. The controls sheet clips the rest.
     controls.scrollTop += el.getBoundingClientRect().top - controls.getBoundingClientRect().top - 60;
   });
-  const list = panel.getByRole("region", { name: "Layers" });
+  const list = panel.getByRole("list");
   const eyes = list.getByRole("button", { name: "Visibility for" });
   const first = await center(eyes.first());
   const listBox = (await list.boundingBox())!;

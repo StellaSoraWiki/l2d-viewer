@@ -176,7 +176,9 @@ export const live2DViewerStyles = css`
   }
 
   .credits {
+    min-height: calc(var(--controls-visible-height) * 0.5);
     word-wrap: anywhere;
+    scroll-snap-align: end;
   }
 
   #viewport {
@@ -307,13 +309,14 @@ export const live2DViewerStyles = css`
     max-height: var(--controls-max-height);
     padding: var(--space);
     overflow-y: auto;
+    scroll-snap-type: y proximity;
     display: flex;
     flex-direction: column;
     gap: var(--space);
   }
 
   stellar-layers-panel {
-    --layers-max-height: calc(var(--controls-visible-height) * 0.9);
+    --layers-max-height: var(--controls-visible-height);
   }
 
   #status {
