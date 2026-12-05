@@ -8,6 +8,7 @@ let fieldId = 0;
 
 const scrubThreshold = 5;
 const pixelsPerStep = 4;
+const maxScrubSteps = 2 ** 31 - 1;
 
 interface ScrubGesture {
   frame: HTMLElement;
@@ -117,6 +118,8 @@ export class StellarField extends LitElement {
   @property({ type: String }) max = "";
   @property({ type: String }) step = "";
   @property({ type: Boolean }) scrubbable = true;
+  /** Maps the adjusted drag delta in value units to a change from the starting value. */
+  @property({ attribute: false }) scrubDelta?: (delta: number, startValue: number) => number;
   @property({ type: String }) autocomplete = "";
   @property({ type: String }) inputmode = "";
   @property({ type: String }) pattern = "";
@@ -322,6 +325,12 @@ export class StellarField extends LitElement {
       const stepsToBound = Math.ceil(Math.abs(bound - start) / step);
       const scaledSteps = Math.round(Math.abs(gesture.distance) / available * stepsToBound);
       steps = Math.sign(gesture.distance) * Math.max(Math.abs(steps), scaledSteps);
+    }
+    const atTouchBound = gesture.pointerType !== "mouse" && boundText !== "" &&
+      available > 0 && Math.abs(gesture.distance) >= available;
+    if (this.scrubDelta && Number.isFinite(start) && !atTouchBound) {
+      const adjustedSteps = this.scrubDelta(steps * step, start) / step;
+      steps = Math.sign(adjustedSteps) * Math.min(Math.round(Math.abs(adjustedSteps)), maxScrubSteps);
     }
     if (steps > 0) stepper.stepUp(steps);
     if (steps < 0) stepper.stepDown(-steps);
