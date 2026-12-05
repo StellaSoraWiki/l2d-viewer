@@ -14,7 +14,6 @@ interface Sweep {
   button: HTMLButtonElement;
   list: HTMLElement;
   id: string;
-  scrollport: HTMLElement;
   clippers: Element[];
   action: SweepAction;
   point: Point;
@@ -33,10 +32,10 @@ function clippingAncestors(element: Element): Element[] {
   }
 }
 
-function visibleBounds({ scrollport, clippers }: Sweep) {
-  const { left, right, top, bottom } = scrollport.getBoundingClientRect();
+function visibleBounds({ list, clippers }: Sweep) {
+  const { left, right, top, bottom } = list.getBoundingClientRect();
   let visibleTop = Math.max(top, 0);
-  let visibleBottom = Math.min(bottom, scrollport.ownerDocument.documentElement.clientHeight);
+  let visibleBottom = Math.min(bottom, list.ownerDocument.documentElement.clientHeight);
   for (const clipper of clippers) {
     const rect = clipper.getBoundingClientRect();
     const clipTop = rect.top + clipper.clientTop;
@@ -55,7 +54,7 @@ export class LayerSweep {
   private frame?: number;
   private clickToSuppress?: HTMLButtonElement;
 
-  start(event: PointerEvent, id: string, list: HTMLElement, scrollport: HTMLElement, action: SweepAction): void {
+  start(event: PointerEvent, id: string, list: HTMLElement, action: SweepAction): void {
     if (!event.isPrimary || event.button !== 0 || this.sweep) return;
 
     const button = event.composedPath().find(node => node instanceof HTMLButtonElement);
@@ -67,8 +66,7 @@ export class LayerSweep {
       button,
       list,
       id,
-      scrollport,
-      clippers: clippingAncestors(scrollport),
+      clippers: clippingAncestors(list),
       action,
       point: { x: event.clientX, y: event.clientY },
       visited: new Set(),
@@ -85,7 +83,6 @@ export class LayerSweep {
       if (Math.hypot(point.x - sweep.point.x, point.y - sweep.point.y) < dragThreshold) return;
       sweep.dragging = true;
       this.clickToSuppress = sweep.button;
-      sweep.scrollport.setAttribute("data-sweeping", "");
       this.visit(sweep, sweep.id);
     }
 
@@ -106,7 +103,6 @@ export class LayerSweep {
       sweep.button.releasePointerCapture(sweep.pointerId);
     }
     if (sweep?.dragging) {
-      sweep.scrollport.removeAttribute("data-sweeping");
       sweep.action.end?.();
     }
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
@@ -161,7 +157,7 @@ export class LayerSweep {
   private queueScroll(sweep: Sweep): void {
     this.frame = requestAnimationFrame(() => {
       this.frame = undefined;
-      const { scrollport, point } = sweep;
+      const { list, point } = sweep;
       const bounds = visibleBounds(sweep);
       const height = bounds.bottom - bounds.top;
       if (point.x < bounds.left || point.x >= bounds.right || height <= 0) return;
@@ -175,13 +171,13 @@ export class LayerSweep {
         Math.ceil(maxScrollPerFrame * Math.min(1, Math.abs(down - up) / edge));
       if (!offset) return;
 
-      const before = scrollport.scrollTop;
-      scrollport.scrollTop += offset;
-      if (scrollport.scrollTop === before) return;
+      const before = list.scrollTop;
+      list.scrollTop += offset;
+      if (list.scrollTop === before) return;
 
       // The pointer is stationary, but the rows moved beneath it.
       const y = Math.max(bounds.top, Math.min(point.y, bounds.bottom - 1));
-      sweep.point = { x: point.x, y: y + before - scrollport.scrollTop };
+      sweep.point = { x: point.x, y: y + before - list.scrollTop };
       this.crossRows(sweep, { x: point.x, y });
       sweep.point = point;
       if (this.sweep === sweep) this.queueScroll(sweep);
