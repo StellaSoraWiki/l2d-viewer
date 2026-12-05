@@ -1,11 +1,12 @@
 import { localized, msg, str } from "@lit/localize";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { Blend, Eye, EyeClosed, RotateCcw } from "lucide-static";
+import { Blend, Eye, EyeClosed, RotateCcw, ScanEye } from "lucide-static";
 
 import type { LayerChange, ModelLayer } from "../../model/layers-controller.js";
+import type { LayerPreviewIntent } from "../../viewport/layer-preview-selection.js";
 import type { StellarConfirmationDialog } from "../confirmation-dialog/confirmation-dialog.js";
 import "../confirmation-dialog/confirmation-dialog.js";
 import type { StellarField } from "../field/field.js";
@@ -15,9 +16,10 @@ import "../list-item/list-item.js";
 import "../list/list.js";
 import "../panel-header/panel-header.js";
 
-import { VisibilitySweep } from "./visibility-sweep.js";
+import { LayerSweep } from "./layer-sweep.js";
 
 export type LayerChangeEvent = CustomEvent<LayerChange>;
+export type LayerPreviewIntentEvent = CustomEvent<LayerPreviewIntent>;
 
 @localized()
 @customElement("stellar-layers-panel")
@@ -25,12 +27,18 @@ export class StellarLayersPanel extends LitElement {
   @property({ attribute: false }) layers: readonly ModelLayer[] = [];
   @query("stellar-confirmation-dialog") private resetDialog!: StellarConfirmationDialog;
 
-  private readonly visibilitySweep = new VisibilitySweep((id, visible) => this.changeLayer({ id, visible }));
+  @query("section") private scrollport!: HTMLElement;
+  @query("stellar-list") private list!: HTMLElement;
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.visibilitySweep.cancel();
-  }
+  private readonly sweep = new LayerSweep();
+
+  @property({ type: Boolean }) previewEnabled = false;
+  @property({ attribute: false }) previewLayerId?: string;
+
+  @property({ attribute: false }) heldPreviewLayerId?: string;
+
+  private namePointerType = "";
+  private pointerFocusTarget?: Element;
 
   static override styles = css`
     :host {
@@ -46,19 +54,24 @@ export class StellarLayersPanel extends LitElement {
       flex-direction: column;
       gap: 4px;
       min-block-size: 0;
-    }
-
-    stellar-panel-header {
-      flex: none;
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 1;
-      background: var(--stellar-base);
-    }
-
-    stellar-list {
-      min-block-size: 0;
       overflow: auto;
+      overscroll-behavior-y: contain;
+      scroll-snap-type: y proximity;
+    }
+
+    section[data-sweeping] {
+      /* Each edge-scroll frame needs to advance by less than one row. */
+      scroll-snap-type: none;
+    }
+
+    stellar-panel-header,
+    stellar-list {
+      flex: none;
+    }
+
+    stellar-panel-header,
+    stellar-list-item {
+      scroll-snap-align: start;
     }
 
     h2 {
@@ -69,6 +82,35 @@ export class StellarLayersPanel extends LitElement {
 
     stellar-list-item[data-hidden-layer] {
       opacity: 0.5;
+    }
+
+    stellar-list-item[data-previewed]::part(row) {
+      background: color-mix(in oklab, currentColor 16%, transparent);
+    }
+
+    stellar-list-item::part(label) {
+      inline-size: 100%;
+    }
+
+    .layer-name {
+      display: block;
+      inline-size: 100%;
+      min-block-size: var(--stellar-min-touch-target);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+      touch-action: pan-x pinch-zoom;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .layer-name:focus-visible {
+      outline: var(--stellar-focus-ring-width) solid var(--stellar-primary);
+      outline-offset: calc(-1 * var(--stellar-focus-ring-width));
     }
 
     stellar-field {
@@ -125,11 +167,29 @@ export class StellarLayersPanel extends LitElement {
     }
   `;
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.sweep.cancel();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.layers.length || (changed.has("previewEnabled") && !this.previewEnabled)) {
+      this.sweep.cancel();
+    }
+  }
+
   override render() {
     if (this.layers.length === 0) return nothing;
 
     return html`
-      <section aria-labelledby="layers-heading">
+      <section
+        aria-labelledby="layers-heading"
+        @pointerdown=${this.noteSweepPointerDown}
+        @pointermove=${(event: PointerEvent) => this.sweep.move(event)}
+        @pointerup=${(event: PointerEvent) => this.sweep.finish(event)}
+        @pointercancel=${(event: PointerEvent) => this.sweep.finish(event)}
+        @lostpointercapture=${(event: PointerEvent) => this.sweep.finish(event)}
+      >
         <stellar-panel-header exportparts="header, actions">
           <h2 id="layers-heading" part="heading">${msg("Layers", { id: "layers-heading" })}</h2>
           <stellar-icon-button
@@ -140,16 +200,10 @@ export class StellarLayersPanel extends LitElement {
           >
             <span class="icon" aria-hidden="true">${unsafeHTML(RotateCcw)}</span>
           </stellar-icon-button>
+          ${this.renderPreviewToggle()}
           <slot name="actions" slot="actions"></slot>
         </stellar-panel-header>
-        <stellar-list
-          role="list"
-          part="list"
-          @pointermove=${(event: PointerEvent) => this.visibilitySweep.move(event)}
-          @pointerup=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
-          @pointercancel=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
-          @lostpointercapture=${(event: PointerEvent) => this.visibilitySweep.finish(event)}
-        >
+        <stellar-list role="list" part="list">
           ${repeat(this.layers, layer => layer.id, layer => this.renderLayer(layer))}
         </stellar-list>
         <stellar-confirmation-dialog
@@ -170,6 +224,22 @@ export class StellarLayersPanel extends LitElement {
     this.dispatchEvent(new Event("layers-reset", { bubbles: true, composed: true }));
   }
 
+  private renderPreviewToggle() {
+    const label = msg("Highlight layers", { id: "layer-preview-toggle" });
+    return html`
+      <stellar-icon-button
+        slot="actions"
+        variant=${this.previewEnabled ? "selected" : "text"}
+        .pressed=${this.previewEnabled}
+        aria-label=${label}
+        title=${label}
+        @click=${() => this.dispatchEvent(new CustomEvent("layer-preview-toggle", { bubbles: true, composed: true }))}
+      >
+        <span class="icon" aria-hidden="true">${unsafeHTML(ScanEye)}</span>
+      </stellar-icon-button>
+    `;
+  }
+
   private renderLayer(layer: ModelLayer) {
     return html`
       <stellar-list-item
@@ -177,8 +247,25 @@ export class StellarLayersPanel extends LitElement {
         data-layer-id=${layer.id}
         title=${layer.name}
         ?data-hidden-layer=${!layer.visible}
+        ?data-previewed=${this.previewEnabled && this.previewLayerId === layer.id}
+        @pointerenter=${(event: PointerEvent) => this.previewHover(event, layer.id, true)}
+        @pointerleave=${(event: PointerEvent) => this.previewHover(event, layer.id, false)}
+        @pointerdown=${this.notePointerFocus}
+        @pointercancel=${this.clearPointerFocus}
+        @click=${this.clearPointerFocus}
+        @focusin=${(event: FocusEvent) => this.previewFocus(event, layer.id, true)}
+        @focusout=${(event: FocusEvent) => this.previewFocus(event, layer.id, false)}
       >
-        <span slot="label">${layer.name}</span>
+        ${this.previewEnabled ? html`
+          <button
+            slot="label"
+            class="layer-name"
+            type="button"
+            aria-pressed=${this.heldPreviewLayerId === layer.id}
+            @pointerdown=${(event: PointerEvent) => this.startPreviewSweep(event, layer.id)}
+            @click=${(event: PointerEvent) => this.holdPreview(event, layer.id)}
+          >${layer.name}</button>
+        ` : html`<span slot="label">${layer.name}</span>`}
         <stellar-field
           slot="end"
           type="number"
@@ -201,17 +288,71 @@ export class StellarLayersPanel extends LitElement {
           .pressed=${layer.visible}
           aria-label=${msg(str`Visibility for ${layer.name}`, { id: "layer-visibility" })}
           @pointerdown=${(event: PointerEvent) => {
-            const list = (event.currentTarget as HTMLElement).closest("stellar-list");
-            if (list) this.visibilitySweep.start(event, layer.id, !layer.visible, list);
+            this.sweep.start(event, layer.id, this.list, this.scrollport, {
+              visit: id => this.changeLayer({ id, visible: !layer.visible }),
+            });
           }}
           @click=${(event: MouseEvent) => {
-            if (this.visibilitySweep.allowsClick(event)) this.changeLayer({ id: layer.id, visible: !layer.visible });
+            if (this.sweep.allowsClick(event)) this.changeLayer({ id: layer.id, visible: !layer.visible });
           }}
         >
           <span class="icon" aria-hidden="true">${unsafeHTML(layer.visible ? Eye : EyeClosed)}</span>
         </stellar-icon-button>
       </stellar-list-item>
     `;
+  }
+
+  private previewHover(event: PointerEvent, id: string, active: boolean): void {
+    if (event.pointerType !== "touch") this.emitPreviewIntent({ id, source: "hover", active });
+  }
+
+  private notePointerFocus(event: PointerEvent): void {
+    this.namePointerType = event.pointerType;
+    this.pointerFocusTarget = event.composedPath().find(
+      (target): target is Element => target instanceof Element && target.matches("button, input"),
+    );
+  }
+
+  private clearPointerFocus(): void {
+    this.pointerFocusTarget = undefined;
+  }
+
+  private previewFocus(event: FocusEvent, id: string, active: boolean): void {
+    if (active) {
+      const target = event.composedPath()[0];
+      const fromPointer = target === this.pointerFocusTarget;
+      this.clearPointerFocus();
+      active = !fromPointer && target instanceof Element && target.matches(":focus-visible");
+    } else if (event.relatedTarget instanceof Node && (event.currentTarget as Node).contains(event.relatedTarget)) {
+      return;
+    }
+    this.emitPreviewIntent({ id, source: "focus", active });
+  }
+
+  private readonly noteSweepPointerDown = {
+    capture: true,
+    handleEvent: (event: PointerEvent) => this.sweep.pointerDown(event),
+  };
+
+  private startPreviewSweep(event: PointerEvent, id: string): void {
+    this.sweep.start(event, id, this.list, this.scrollport, {
+      visit: id => this.emitPreviewIntent({ source: "sweep", id }),
+      revisit: true,
+      end: () => this.emitPreviewIntent({ source: "sweep" }),
+    });
+  }
+
+  private holdPreview(event: PointerEvent, id: string): void {
+    if (!this.sweep.allowsClick(event)) return;
+    // WebKit can report a touch-generated click as mouse input.
+    const pointerType = this.namePointerType || event.pointerType;
+    this.namePointerType = "";
+    if (pointerType === "touch" || event.detail === 0) this.emitPreviewIntent({ id, source: "hold" });
+  }
+
+  private emitPreviewIntent(detail: LayerPreviewIntent): void {
+    if (!this.previewEnabled) return;
+    this.dispatchEvent(new CustomEvent("layer-preview-intent", { detail, bubbles: true, composed: true }));
   }
 
   private commitOpacity(event: Event, layer: ModelLayer): void {

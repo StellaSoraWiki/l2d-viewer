@@ -34,8 +34,10 @@ import "./components/tile-grid/tile-grid.js";
 import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/layers-panel/layers-panel.js";
-import type { LayerChangeEvent } from "./components/layers-panel/layers-panel.js";
+import type { LayerChangeEvent, LayerPreviewIntentEvent } from "./components/layers-panel/layers-panel.js";
 
+import { installLayerPreview } from "./viewport/layer-preview.js";
+import { LayerPreviewSelection } from "./viewport/layer-preview-selection.js";
 import { applyBackground, BackgroundPreference } from "./viewport/background.js";
 import {
   clampScale,
@@ -172,6 +174,11 @@ export class Live2DViewer extends LitElement {
   private playbackSelection?: { group: string; value: string };
   private layersController?: LayersController;
   @state() private layers: readonly ModelLayer[] = [];
+  @state() private layerPreviewEnabled = false;
+  @state() private previewLayerId?: string;
+  @state() private heldPreviewLayerId?: string;
+  private readonly layerPreview = new LayerPreviewSelection();
+  private renderingExport = false;
   private readonly backgroundPreference = new BackgroundPreference();
   private currentModel: InstanceType<typeof Live2DModel> | null = null;
   private currentModelJson: Record<string, unknown> & { FileReferences?: { Motions?: Record<string, { File?: string }[]>; Expressions?: { Name?: string; File?: string }[]; DisplayInfo?: unknown } } | null = null;
@@ -280,6 +287,7 @@ export class Live2DViewer extends LitElement {
     this.resetPlayback();
     this.layersController?.dispose();
     this.layersController = undefined;
+    this.clearLayerPreview();
     if (this.rootResizeObserver) {
       this.rootResizeObserver.disconnect();
       this.rootResizeObserver = null;
@@ -696,7 +704,12 @@ export class Live2DViewer extends LitElement {
     renderer.resolution = 1;
     renderer.resize(target.width, target.height);
     this.renderModelForExport(target);
-    this.app.render();
+    this.renderingExport = true;
+    try {
+      this.app.render();
+    } finally {
+      this.renderingExport = false;
+    }
   }
 
   async captureScreenshot(): Promise<void> {
@@ -803,6 +816,7 @@ export class Live2DViewer extends LitElement {
     this.pendingModelLoad = load;
     const signal = this.modelLoad.begin();
     this.handleViewportBlur();
+    this.clearLayerPreview();
     this.statusMsg = "";
     this.requestUpdate();
     try {
@@ -905,6 +919,12 @@ export class Live2DViewer extends LitElement {
         ? new LayersController(internal.coreModel.getModel(), partNames, source === this.lastModelSource ? this.layers : [])
         : undefined;
       this.layers = this.layersController?.snapshot() ?? [];
+      this.clearLayerPreview();
+      if (internal instanceof CubismInternalModel) {
+        installLayerPreview(internal, () =>
+          this.renderingExport || this.mediaRecorder ? undefined : this.previewLayerId,
+        );
+      }
       this.currentModel = candidate;
       this.updateFramingOverlay();
       candidate = null;
@@ -966,6 +986,24 @@ export class Live2DViewer extends LitElement {
     bar.currentTime = currentTime;
     bar.duration = duration;
     bar.playing = playing;
+  }
+
+  private clearLayerPreview(): void {
+    this.layerPreview.clear();
+    this.previewLayerId = undefined;
+    this.heldPreviewLayerId = undefined;
+  }
+
+  private toggleLayerPreview(): void {
+    this.layerPreviewEnabled = !this.layerPreviewEnabled;
+    if (!this.layerPreviewEnabled) this.clearLayerPreview();
+  }
+
+  private updateLayerPreview(event: LayerPreviewIntentEvent): void {
+    if (!this.layerPreviewEnabled || this.modelLoad.pending) return;
+    this.layerPreview.apply(event.detail);
+    this.previewLayerId = this.layerPreview.id;
+    this.heldPreviewLayerId = this.layerPreview.heldId;
   }
 
   private changeLayer(event: LayerChangeEvent): void {
@@ -1627,6 +1665,11 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
     part="panel layers-panel"
     ?inert=${loading}
     .layers=${this.layers}
+    .previewEnabled=${this.layerPreviewEnabled}
+    .previewLayerId=${this.previewLayerId}
+    .heldPreviewLayerId=${this.heldPreviewLayerId}
+    @layer-preview-toggle=${this.toggleLayerPreview}
+    @layer-preview-intent=${this.updateLayerPreview}
     @layer-change=${this.changeLayer}
     @layers-reset=${this.resetLayers}
   ></stellar-layers-panel>

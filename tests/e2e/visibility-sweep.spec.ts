@@ -64,7 +64,7 @@ test("sweeps across mixed rows and back with a fixed visibility", async ({ page 
 test("touch sweeps auto-scroll at both edges and stop on release or cancellation", async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== "chromium" || !isMobile, "Requires Chromium touch input");
   const panel = await mountLayers(page);
-  const list = panel.getByRole("list");
+  const list = panel.getByRole("region", { name: "Layers" });
   const eyes = panel.getByRole("button", { name: "Visibility for Layer" });
   const bounds = (await list.boundingBox())!;
   const first = await center(eyes.nth(0));
@@ -87,7 +87,7 @@ test("touch sweeps auto-scroll at both edges and stop on release or cancellation
 
   // Start the reverse sweep from a hidden row currently inside the scrollport.
   const start = await panel.evaluate(el => {
-    const list = el.shadowRoot!.querySelector("stellar-list")!;
+    const list = el.shadowRoot!.querySelector("section")!;
     const { top, bottom } = list.getBoundingClientRect();
     const row = [...list.querySelectorAll("[data-hidden-layer]")].find(row => {
       const rect = row.getBoundingClientRect();
@@ -125,17 +125,25 @@ test("sweeps through a scrolling Layers list in a compact viewer embed", async (
   });
 
   const panel = viewer.locator("stellar-layers-panel");
-  await panel.evaluate(el => el.scrollIntoView({ block: "end" }));
-  const list = panel.getByRole("list");
+  const controls = viewer.getByTestId("controls");
+  await panel.evaluate(el => {
+    const controls = el.parentElement!;
+    // Show the heading and a few rows. The controls sheet clips the rest.
+    controls.scrollTop += el.getBoundingClientRect().top - controls.getBoundingClientRect().top - 60;
+  });
+  const list = panel.getByRole("region", { name: "Layers" });
   const eyes = list.getByRole("button", { name: "Visibility for" });
   const first = await center(eyes.first());
   const listBox = (await list.boundingBox())!;
+  const controlsBox = (await controls.boundingBox())!;
+  const visibleBottom = controlsBox.y + controlsBox.height;
+  expect(visibleBottom).toBeLessThan(listBox.y + listBox.height - 32);
   const belowFold = eyes.nth(8);
   expect((await belowFold.boundingBox())!.y).toBeGreaterThan(listBox.y + listBox.height);
 
   await page.mouse.move(first.x, first.y);
   await page.mouse.down();
-  await page.mouse.move(first.x, listBox.y + listBox.height - 6);
+  await page.mouse.move(first.x, visibleBottom - 6);
   await expect(belowFold).toHaveAttribute("aria-pressed", "false");
   await page.mouse.up();
   await expect(eyes.first()).toHaveAttribute("aria-pressed", "false");
