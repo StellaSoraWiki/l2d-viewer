@@ -177,6 +177,7 @@ export const live2DViewerStyles = css`
 
   .credits {
     word-wrap: anywhere;
+    scroll-snap-align: end;
   }
 
   #viewport {
