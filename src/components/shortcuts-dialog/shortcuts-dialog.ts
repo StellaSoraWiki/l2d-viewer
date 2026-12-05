@@ -67,12 +67,6 @@ export class StellarShortcutsDialog extends StellarDialog {
       display: block;
     }
 
-    svg {
-      width: 18px;
-      height: 18px;
-      display: block;
-    }
-
     .results {
       overflow: auto;
       min-block-size: 0;
