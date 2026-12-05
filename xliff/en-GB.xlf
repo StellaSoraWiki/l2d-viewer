@@ -315,47 +315,60 @@
 </trans-unit>
 <trans-unit id="sffe658769ef2043a">
   <source>Toggle recording</source>
+  <target>Toggle recording</target>
 </trans-unit>
 <trans-unit id="s78bd3b43bc2cb129">
   <source>Pan up</source>
+  <target>Pan up</target>
 </trans-unit>
 <trans-unit id="s507c76c1ae495405">
   <source>Pan left</source>
+  <target>Pan left</target>
 </trans-unit>
 <trans-unit id="sa63f747f2ccbc530">
   <source>Pan down</source>
+  <target>Pan down</target>
 </trans-unit>
 <trans-unit id="sf141fba79169339e">
   <source>Pan right</source>
+  <target>Pan right</target>
 </trans-unit>
 <trans-unit id="sc65ea2cf2f21a13a">
   <source>Zoom out</source>
+  <target>Zoom out</target>
 </trans-unit>
 <trans-unit id="s236ae937cbcd6a39">
   <source>Zoom in</source>
+  <target>Zoom in</target>
 </trans-unit>
 <trans-unit id="sf993c3199fefcb9c">
   <source>Alt</source>
+  <target>Alt</target>
   <note from="lit-localize">Alt keycap</note>
 </trans-unit>
 <trans-unit id="s0c151719aac0996b">
   <source>Cmd</source>
+  <target>Cmd</target>
   <note from="lit-localize">Command keycap</note>
 </trans-unit>
 <trans-unit id="s6fb3409caa74b0a4">
   <source>Ctrl</source>
+  <target>Ctrl</target>
   <note from="lit-localize">Control keycap</note>
 </trans-unit>
 <trans-unit id="s4c2d0cfb7b2ad46f">
   <source>Click</source>
+  <target>Click</target>
   <note from="lit-localize">Pointer gesture keycap</note>
 </trans-unit>
 <trans-unit id="se93a3eaf86201ae7">
   <source>Shift</source>
+  <target>Shift</target>
   <note from="lit-localize">Shift keycap</note>
 </trans-unit>
 <trans-unit id="s8af61807443f32a4">
   <source>Actions</source>
+  <target>Actions</target>
   <note from="lit-localize">Shortcut group label</note>
 </trans-unit>
 </body>
