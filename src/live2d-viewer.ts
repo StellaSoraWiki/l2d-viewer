@@ -189,6 +189,7 @@ export class Live2DViewer extends LitElement {
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
+  private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
   private playbackSelection?: { group: string; value: string };
   private layersController?: LayersController;
   @state() private layers: readonly ModelLayer[] = [];
@@ -290,6 +291,7 @@ export class Live2DViewer extends LitElement {
 
   override updated(changedProperties: Map<string, unknown>): void {
     this.lang = getLocale();
+    if (changedProperties.has("viewerEdition")) this.updatePlaybackBar(this.playbackSnapshot);
     if (["panX", "panY", "scale", "exportResolution", "customWidth", "customHeight"]
       .some(property => changedProperties.has(property))) {
       this.updateView();
@@ -781,7 +783,7 @@ export class Live2DViewer extends LitElement {
     const advanced = entry?.closest("details");
     if (advanced) advanced.open = true;
     if (this.editionAtDialogOpen !== this.viewerEdition || !entry?.matches(":focus-within")) {
-      entry?.focus({ preventScroll: true });
+      entry?.focus();
     }
   }
 
@@ -1172,7 +1174,9 @@ export class Live2DViewer extends LitElement {
     this.updatePlaybackBar({ currentTime: 0, duration: 0, playing: false });
   }
 
-  private updatePlaybackBar({ currentTime, duration, playing }: PlaybackSnapshot): void {
+  private updatePlaybackBar(snapshot: PlaybackSnapshot): void {
+    this.playbackSnapshot = snapshot;
+    const { currentTime, duration, playing } = snapshot;
     const bar = this.playbackBar;
     if (!bar) return;
 

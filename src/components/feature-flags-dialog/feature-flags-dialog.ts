@@ -1,6 +1,6 @@
-import { msg } from "@lit/localize";
-import { css, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { localized, msg } from "@lit/localize";
+import { css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { X } from "lucide-static";
@@ -9,9 +9,11 @@ import type { ViewerEdition } from "../../layout/viewer-edition.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
 import { StellarDialog } from "../dialog/dialog.js";
 
+@localized()
 @customElement("stellar-feature-flags-dialog")
 export class StellarFeatureFlagsDialog extends StellarDialog {
   @property({ attribute: false }) edition?: ViewerEdition;
+  @state() private invalidFlag?: string;
 
   static override styles = [modernNormalizeStyles, StellarDialog.styles, css`
     dialog[open] {
@@ -65,6 +67,11 @@ export class StellarFeatureFlagsDialog extends StellarDialog {
       margin-block: 4px;
     }
 
+    .flag-error {
+      font-size: 0.875rem;
+      margin-block-end: 8px;
+    }
+
     .flag input {
       max-inline-size: 100%;
     }
@@ -113,24 +120,29 @@ export class StellarFeatureFlagsDialog extends StellarDialog {
         @change=${(event: Event) => setPublicFeatureFlag(flag, (event.currentTarget as HTMLInputElement).checked)}>
       </label>`;
     }
+    const invalid = this.invalidFlag === flag;
     return html`<label class="flag">${label}
       <input type=${typeof value === "number" ? "number" : "text"} step="any"
         .value=${live(String(value))}
-        @input=${(event: Event) => (event.currentTarget as HTMLInputElement).setCustomValidity("")}
+        aria-invalid=${invalid ? "true" : "false"}
+        aria-describedby=${invalid ? "flag-error" : nothing}
+        @keydown=${(event: KeyboardEvent) => {
+          if (event.key === "Enter" && !event.isComposing) (event.currentTarget as HTMLInputElement).blur();
+        }}
         @change=${(event: Event) => {
           const input = event.currentTarget as HTMLInputElement;
           const next = typeof value === "number" ? input.valueAsNumber : input.value;
           if (typeof next === "number" && !Number.isFinite(next)) {
-            input.setCustomValidity(msg("Enter a valid number."));
-            input.reportValidity();
+            this.invalidFlag = flag;
             input.value = String(value);
-            input.setCustomValidity("");
             return;
           }
+          if (this.invalidFlag === flag) this.invalidFlag = undefined;
           setPublicFeatureFlag(flag, next);
           this.requestUpdate();
         }}>
-    </label>`;
+    </label>
+    ${invalid ? html`<p id="flag-error" class="flag-error" role="status">${msg("Enter a valid number.")}</p>` : null}`;
   }
 
   private renderEdition(edition: ViewerEdition, label: string) {
@@ -164,6 +176,9 @@ export class StellarFeatureFlagsDialog extends StellarDialog {
           <p id="edition-hint">${msg("Switching keeps your active model and viewer settings.")}</p>
         </footer>
       ` : null}
-    `, "title", () => this.dispatchEvent(new Event("feature-flags-close")));
+    `, "title", () => {
+      this.invalidFlag = undefined;
+      this.dispatchEvent(new Event("feature-flags-close"));
+    });
   }
 }
