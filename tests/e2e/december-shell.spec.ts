@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { loadFixture } from "./helpers";
 
 for (const small of [true, false]) {
@@ -86,5 +86,53 @@ for (const small of [true, false]) {
     await page.setViewportSize(small ? { width: 1280, height: 800 } : { width: 390, height: 844 });
     await expect(shell.getByRole("tablist")).toHaveAttribute("aria-orientation", small ? "vertical" : "horizontal");
     await expect(seek).toBeEnabled();
+  });
+
+  test(`December headings and Layers scrolling at ${small ? "small" : "desktop"} width`, async ({ page }, testInfo) => {
+    await page.setViewportSize(small ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("l2d-viewer:edition", "december"));
+    await loadFixture(page);
+
+    const shell = page.getByTestId("controls");
+    const expectHeadingStyle = async (heading: Locator) => {
+      await expect(heading).toHaveCSS("font-size", "24px");
+      await expect(heading).toHaveCSS("font-weight", "600");
+    };
+
+    const home = shell.getByRole("tabpanel", { name: "Home" });
+    const size = small ? "small" : "desktop";
+    const homeScreenshot = testInfo.outputPath(`december-home-${size}.png`);
+    await expectHeadingStyle(home.getByText("Motion Group", { exact: true }));
+    await page.screenshot({ path: homeScreenshot });
+    await testInfo.attach("December Home", { path: homeScreenshot, contentType: "image/png" });
+
+    await shell.getByRole("tab", { name: "Viewport" }).click();
+    const viewport = shell.getByRole("tabpanel", { name: "Viewport" });
+    await expectHeadingStyle(viewport.getByText("Background", { exact: true }));
+
+    await shell.getByRole("tab", { name: "Layers" }).click();
+    const layers = shell.getByRole("tabpanel", { name: "Layers" });
+    const heading = layers.getByRole("heading", { name: "Layers" });
+    const list = layers.getByRole("list");
+    const rows = list.getByRole("listitem");
+    const header = layers.locator("stellar-panel-header");
+    await expectHeadingStyle(heading);
+    await expect.poll(() => list.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    const layersScreenshot = testInfo.outputPath(`december-layers-${size}.png`);
+    await page.screenshot({ path: layersScreenshot });
+    await testInfo.attach("December Layers", { path: layersScreenshot, contentType: "image/png" });
+
+    const headerTop = await header.evaluate(el => el.getBoundingClientRect().top);
+    const lastRow = rows.last();
+    await lastRow.getByRole("spinbutton").focus();
+    await page.keyboard.press("Tab");
+    await expect(lastRow.getByRole("button")).toBeFocused();
+    await expect(list).toBeInViewport();
+    await expect(lastRow).toBeInViewport();
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await shell.locator(".december-content").evaluate(el => el.scrollTop)).toBe(0);
+    expect(await layers.evaluate(el => el.scrollTop)).toBe(0);
+    expect(await header.evaluate(el => el.getBoundingClientRect().top)).toBe(headerTop);
+    await expect(heading).toBeInViewport({ ratio: 1 });
   });
 }

@@ -59,9 +59,33 @@ export const decemberShellStyles = css`
   }
 
   .december-content {
+    min-block-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
     padding: 8px;
+  }
+
+  .december-content:has(> #viewer-panel-layers:not([hidden])) {
+    overflow: clip;
+  }
+
+  #viewer-panel-layers {
+    block-size: 100%;
+  }
+
+  #viewer-panel-layers > stellar-layers-panel {
+    --layers-max-height: 100%;
+  }
+
+  .december-shell .section-label,
+  .december-shell stellar-layers-panel::part(heading) {
+    font-size: 24px;
+    font-weight: 600;
+  }
+
+  .december-shell .section-label .keyboard-only {
+    font-size: 1rem;
+    font-weight: 500;
   }
 
   .december-content [role="tabpanel"] > .panel {
