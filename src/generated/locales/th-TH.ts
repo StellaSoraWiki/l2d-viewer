@@ -10,6 +10,13 @@
 
     export const templates = {
       'background-custom': `กำหนดเอง`,
+'camera-background-color': `สีพื้นหลัง`,
+'camera-disabled': `ปิดใช้`,
+'camera-enabled': `เปิดใช้`,
+'camera-export-view': `พื้นที่แสดงผล`,
+'camera-pan-viewport': `เปิดใช้การแพน`,
+'camera-pointer-tracking': `ติดตามตัวชี้ / นิ้ว`,
+'camera-preview-resolution': `ความละเอียดตัวอย่าง`,
 'credits-based-on': html`อ้างอิงจาก <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">โปรแกรมดู Live2D ของ lihaohong6/StellaSoraBot</a>`,
 'layer-opacity': str`ความทึบของ ${0} (%)`,
 'layer-visibility': str`การแสดง ${0}`,

@@ -399,6 +399,34 @@
 <trans-unit id="se3b4c857f91f80d7">
   <source>Keyboard shortcuts</source>
 </trans-unit>
+<trans-unit id="camera-export-view">
+  <source>View</source>
+  <target>View</target>
+</trans-unit>
+<trans-unit id="camera-background-color">
+  <source>Background color</source>
+  <target>Background color</target>
+</trans-unit>
+<trans-unit id="camera-pointer-tracking">
+  <source>Pointer / finger tracking</source>
+  <target>Pointer / finger tracking</target>
+</trans-unit>
+<trans-unit id="camera-pan-viewport">
+  <source>Enable panning</source>
+  <target>Enable panning</target>
+</trans-unit>
+<trans-unit id="camera-preview-resolution">
+  <source>Preview resolution</source>
+  <target>Preview resolution</target>
+</trans-unit>
+<trans-unit id="camera-enabled">
+  <source>Enabled</source>
+  <target>Enabled</target>
+</trans-unit>
+<trans-unit id="camera-disabled">
+  <source>Disabled</source>
+  <target>Disabled</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

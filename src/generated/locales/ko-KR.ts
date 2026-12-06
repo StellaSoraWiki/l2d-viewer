@@ -10,6 +10,13 @@
 
     export const templates = {
       'background-custom': `사용자 지정`,
+'camera-background-color': `배경색`,
+'camera-disabled': `사용 안 함`,
+'camera-enabled': `사용`,
+'camera-export-view': `보기 영역`,
+'camera-pan-viewport': `패닝 사용`,
+'camera-pointer-tracking': `포인터/손가락 추적`,
+'camera-preview-resolution': `미리보기 해상도`,
 'credits-based-on': html`<a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D 뷰어</a> 기반`,
 'layer-opacity': str`${0} 불투명도(%)`,
 'layer-visibility': str`${0} 표시 여부`,

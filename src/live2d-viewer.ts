@@ -6,7 +6,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Application, extensions } from "pixi.js";
 import { unzipSync } from "fflate";
 import { CubismInternalModel, Live2DModel, Live2DPlugin } from "untitled-pixi-live2d-engine/cubism";
-import { Maximize, Minimize, MoveHorizontal, MoveVertical, ScanSearch, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
+import { Maximize, Minimize, MousePointer2, MousePointer2Off, MoveHorizontal, MoveVertical, ScanSearch, Scaling, ScanSquare, Upload, Video } from 'lucide-static';
 
 import { configureLocalization, localized, msg, str } from '@lit/localize';
 import { sourceLocale, targetLocales } from './generated/locale-codes.js';
@@ -19,7 +19,12 @@ import { LayerFinder } from "./viewport/layer-finder.js";
 import type { FinderChoices } from "./viewport/layer-finder.js";
 import { LayersController } from "./model/layers-controller.js";
 import type { ModelLayer } from "./model/layers-controller.js";
-import { live2DViewerStyles } from "./styles/live2d-viewer-styles.js";
+import "./components/feature-flags-dialog/feature-flags-dialog.js";
+import type { StellarFeatureFlagsDialog } from "./components/feature-flags-dialog/feature-flags-dialog.js";
+import { getFeatureFlag } from "./feature-flags.js";
+import { renderDecemberShell, type ViewerTab } from "./layout/december-shell.js";
+import { decemberShellStyles } from "./layout/december-shell-styles.js";
+import { SMALL_SCREEN_WIDTH, live2DViewerStyles } from "./styles/live2d-viewer-styles.js";
 import { modernNormalizeStyles } from "./styles/modern-normalize-styles.js";
 
 import "./components/icon-button/icon-button.js";
@@ -153,6 +158,7 @@ export class Live2DViewer extends LitElement {
   @property({ type: Number }) customHeight: number = 1080;
   @property({ type: Boolean }) showFramingPreview: boolean = true;
   @property({ type: Boolean }) mouseTracking: boolean = false;
+  @state() private panViewport = false;
   @property({ type: Boolean }) enableArrowKeyPan: boolean = false;
   @state() private statusMessage: string | (() => string) = "";
 
@@ -179,9 +185,11 @@ export class Live2DViewer extends LitElement {
   private app: Application | null = null;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @state() private playbackLoop = true;
+  @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
+  private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
   private playbackSelection?: { group: string; value: string };
   private layersController?: LayersController;
   @state() private layers: readonly ModelLayer[] = [];
@@ -229,10 +237,18 @@ export class Live2DViewer extends LitElement {
     delegatesFocus: true,
   };
 
-  static override styles = [modernNormalizeStyles, live2DViewerStyles];
+  static override styles = [modernNormalizeStyles, live2DViewerStyles, decemberShellStyles];
+
+  @state() private decemberUI = getFeatureFlag("december-ui");
+  private decemberAtDialogOpen = false;
+  @state() private decemberSmall = false;
+  @state() private viewerTab: ViewerTab | "" = "home";
+  private readonly layoutResizeObserver = new ResizeObserver(() => { this.decemberSmall = this.isSmallScreen(); });
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.decemberSmall = this.isSmallScreen();
+    this.layoutResizeObserver.observe(this);
     if (!this.abortController.signal.aborted) return;
     this.abortController = new AbortController();
     const { signal } = this.abortController;
@@ -266,6 +282,15 @@ export class Live2DViewer extends LitElement {
 
   override updated(changedProperties: Map<string, unknown>): void {
     this.lang = getLocale();
+    if (changedProperties.has("decemberUI")) {
+      this.updatePlaybackBar(this.playbackSnapshot);
+      if (this.rootResizeObserver) {
+        this.rootResizeObserver.disconnect();
+        this.rootResizeObserver.observe(this);
+        const controls = this.renderRoot.querySelector("aside");
+        if (controls) this.rootResizeObserver.observe(controls);
+      }
+    }
     if (["panX", "panY", "scale", "exportResolution", "customWidth", "customHeight"]
       .some(property => changedProperties.has(property))) {
       this.updateView();
@@ -285,6 +310,7 @@ export class Live2DViewer extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.layoutResizeObserver.disconnect();
     this.resetLayerFinder();
     this.viewportPressedKeys.clear();
     this.stopKeyLoop();
@@ -400,6 +426,21 @@ export class Live2DViewer extends LitElement {
     this.requestUpdate();
   }
 
+  private setMouseTracking(enabled: boolean): void {
+    this.mouseTracking = enabled;
+    if (!enabled) this.panViewport = false;
+    if (this.currentModel) {
+      this.currentModel.automator.autoHitTest = enabled;
+      this.currentModel.automator.autoFocus = enabled && this.touchPointers.size === 0;
+      if (!enabled) this.currentModel.internalModel.focusController.focus(0, 0);
+    }
+  }
+
+  private setPanViewport(enabled: boolean): void {
+    this.panViewport = enabled;
+    if (enabled) this.currentModel?.internalModel.focusController.focus(0, 0);
+  }
+
   private setupPanListeners(): void {
     const container = this.shadowRoot?.querySelector("#viewport");
     if (!container) return;
@@ -431,8 +472,13 @@ export class Live2DViewer extends LitElement {
       }
       this.touchPointers.set(pe.pointerId, { x: pe.clientX, y: pe.clientY });
 
+      if (this.decemberUI && pe.pointerType === "touch" && this.mouseTracking) {
+        if (this.currentModel) this.currentModel.automator.autoFocus = false;
+        if (this.touchPointers.size === 2) this.currentModel?.internalModel.focusController.focus(0, 0);
+      }
+
       if (this.touchPointers.size === 1) {
-        this.isPanning = true;
+        this.isPanning = !(this.decemberUI && pe.pointerType === "touch" && this.mouseTracking && !this.panViewport);
         startX = pe.clientX;
         startY = pe.clientY;
         initialPanX = this.panX;
@@ -500,7 +546,13 @@ export class Live2DViewer extends LitElement {
         return;
       }
 
-      if (!this.isPanning) return;
+      if (!this.isPanning) {
+        if (this.decemberUI && pe.pointerType === "touch" && this.mouseTracking && !this.panViewport && this.currentModel && this.app) {
+          const rect = this.app.canvas.getBoundingClientRect();
+          this.currentModel.focus(pe.clientX - rect.left, pe.clientY - rect.top);
+        }
+        return;
+      }
       const nextPan = getPanFromPointer(
         { x: initialPanX, y: initialPanY },
         { x: startX, y: startY },
@@ -523,7 +575,12 @@ export class Live2DViewer extends LitElement {
         if (pe.type === "pointercancel") this.layerFinder.cancelTouch(pe.pointerId);
         else if (pe.pointerType === "touch") this.layerFinder.up(pe);
       }
+      if (!this.touchPointers.has(pe.pointerId)) return;
       this.touchPointers.delete(pe.pointerId);
+      if (this.decemberUI && pe.pointerType === "touch" && this.mouseTracking) {
+        this.currentModel?.internalModel.focusController.focus(0, 0);
+        if (this.touchPointers.size === 0 && this.currentModel) this.currentModel.automator.autoFocus = true;
+      }
       if (this.touchPointers.size < 2) this.initialPinch = null;
       if (this.touchPointers.size === 1) {
         // Re-anchor single-finger pan to remaining finger to avoid jump
@@ -532,7 +589,7 @@ export class Live2DViewer extends LitElement {
         startY = remaining.y;
         initialPanX = this.panX;
         initialPanY = this.panY;
-        this.isPanning = true;
+        this.isPanning = !(this.decemberUI && pe.pointerType === "touch" && this.mouseTracking && !this.panViewport);
       }
       if (this.touchPointers.size === 0) this.isPanning = false;
       try {
@@ -550,6 +607,7 @@ export class Live2DViewer extends LitElement {
     container.addEventListener("pointercancel", stopPointer, { signal: this.abortController.signal });
     container.addEventListener("lostpointercapture", event => {
       this.layerFinder.cancelTouch((event as PointerEvent).pointerId);
+      stopPointer(event);
     }, { signal: this.abortController.signal });
     container.addEventListener("pointerleave", () => {
       if (this.findingLayer) this.layerFinder.leave();
@@ -596,7 +654,7 @@ export class Live2DViewer extends LitElement {
     this.finderRow = id;
     if (!id) return;
     const panel = this.renderRoot.querySelector("stellar-layers-panel");
-    const controls = this.renderRoot.querySelector("aside");
+    const controls = this.renderRoot.querySelector(this.decemberUI ? ".december-content" : "aside");
     if (!panel || !controls) return;
     const visible = controls.getBoundingClientRect();
     const section = panel.getBoundingClientRect();
@@ -701,7 +759,7 @@ export class Live2DViewer extends LitElement {
     this.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
     const activateCamera = (e: KeyboardEvent) => this.handleViewportKeydown(e);
     this.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (this.shortcutsDialog?.open || e.defaultPrevented || e.isComposing) return;
+      if (this.shortcutsDialog?.open || this.featureFlagsDialog?.open || e.defaultPrevented || e.isComposing) return;
       if (this.findingLayer && e.key === "Escape" &&
         !e.composedPath().some(target => target instanceof HTMLDialogElement && target.open)) {
         e.preventDefault();
@@ -738,6 +796,27 @@ export class Live2DViewer extends LitElement {
     this.shortcutsDialog?.showModal(invoker, focusSearch);
   }
 
+  private openFeatureFlags(event: MouseEvent): void {
+    this.decemberAtDialogOpen = this.decemberUI;
+    this.handleViewportBlur();
+    this.featureFlagsDialog?.showModal(event.currentTarget as HTMLElement);
+  }
+
+  private updateFeatureFlagLayout(): void {
+    this.decemberUI = getFeatureFlag("december-ui");
+  }
+
+  private async restoreFeatureFlagsFocus(): Promise<void> {
+    if (this.decemberUI) this.viewerTab = "about";
+    await this.updateComplete;
+    const entry = this.renderRoot.querySelector<HTMLElement>("[data-feature-flags-entry]");
+    const advanced = entry?.closest("details");
+    if (advanced) advanced.open = true;
+    if (this.decemberAtDialogOpen !== this.decemberUI || !entry?.matches(":focus-within")) {
+      entry?.focus();
+    }
+  }
+
   private updateView(): void {
     if (!this.app || !this.currentModel) return;
     if (this.mediaRecorder) {
@@ -760,7 +839,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private isSmallScreen(): boolean {
-    return this.clientWidth < 768;
+    return this.clientWidth < SMALL_SCREEN_WIDTH;
   }
 
   private getVisibleViewportSize(): ExportDimensions {
@@ -1125,7 +1204,9 @@ export class Live2DViewer extends LitElement {
     this.updatePlaybackBar({ currentTime: 0, duration: 0, playing: false });
   }
 
-  private updatePlaybackBar({ currentTime, duration, playing }: PlaybackSnapshot): void {
+  private updatePlaybackBar(snapshot: PlaybackSnapshot): void {
+    this.playbackSnapshot = snapshot;
+    const { currentTime, duration, playing } = snapshot;
     const bar = this.playbackBar;
     if (!bar) return;
 
@@ -1493,57 +1574,9 @@ export class Live2DViewer extends LitElement {
     const expressionsLabel = msg('Expression', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' });
     const loadSignal = this.modelLoad.signal;
     const loading = loadSignal !== null;
-    return html`
-      <section id="viewport" part="viewport" data-testid="viewport" ?data-finding-layer=${this.findingLayer} ?inert=${loading} autofocus tabindex="0">
-        <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
-      </section>
-
-      ${loadSignal ? keyed(loadSignal, html`
-        <div class="model-load-overlay">
-          <div class="model-load-center">
-            <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
-          </div>
-        </div>
-      `) : ""}
-
-      ${this.isDragging
-        ? html`
-              <div class="drop-overlay" part="drop-overlay"><span part="drop-overlay-label">${msg('Drop ZIP file', { desc: 'Text overlaid when file is being dragged over viewport' })}</span></div>
-            `
-        : ""
-      }
-
-      <div class="small-screen-actions-container" part="small-screen-actions-container">
-        <div class="small-screen-actions" part="small-screen-actions">
-          <stellar-icon-button
-            variant="primary"
-            aria-label=${msg('Import')} title=${msg('Import')}
-            part="button import-button"
-            data-testid="import-action"
-            ?hidden=${this.disableImportFile}
-            @click=${this.openImportFile}
-          >
-            ${unsafeHTML(Upload)}
-          </stellar-icon-button>
-        </div>
-        <div class="small-screen-actions" part="small-screen-actions">
-          <stellar-icon-button variant="base" class="elevation-1" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
-            ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)
-      }
-          </stellar-icon-button>
-          <stellar-icon-button variant="base" aria-label=${msg('Screenshot')} title=${msg('Screenshot')} class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null} ?disabled=${loading}>
-            ${unsafeHTML(ScanSquare)}
-          </stellar-icon-button>
-          <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null} ?disabled=${loading && !this.isRecording}>
-            ${unsafeHTML(Video)}
-            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} ${renderShortcutHint("record", "kbd")}
-          </stellar-button>
-        </div>
-      </div>
-
-      <aside class="elevation-3" part="controls" data-testid="controls">
-        <section class="panel" part="panel" ?inert=${loading}>
+    const playback = html`
           <stellar-playback-bar
+            ?inert=${this.decemberUI && loading}
             .loop=${this.playbackLoop}
             @play=${() => this.playbackController?.play()}
             @pause=${() => this.playbackController?.pause()}
@@ -1552,6 +1585,8 @@ export class Live2DViewer extends LitElement {
             @scrub-end=${() => this.playbackController?.endScrub()}
             @loop-change=${(event: PlaybackLoopChangeEvent) => { this.playbackLoop = event.detail.loop; }}
           ></stellar-playback-bar>
+    `;
+    const motionControls = html`
           <div class="stack" part="stack" data-testid="motion-group-collection">
             <span class="section-label" part="section-label">${motionGroupsLabel}</span>
             ${this.renderTileGrid(
@@ -1600,9 +1635,8 @@ export class Live2DViewer extends LitElement {
         (x) => x.value
       )}
           </div>
-        </section>
-
-        <section class="panel" part="panel">
+    `;
+    const exportActions = html`
           <div class="grid-underflow grid-2 small-screen-hidden" part="export-actions">
             <stellar-button
               class="grid-span"
@@ -1622,8 +1656,89 @@ export class Live2DViewer extends LitElement {
               ${this.isRecording ? msg('Stop recording') : msg('Start recording')}${renderShortcutHint("record", "kbd")}
             </stellar-button>
           </div>
+    `;
+    const featureFlagsEntry = html`
+      <stellar-button part="button feature-flags-button" data-feature-flags-entry @click=${this.openFeatureFlags}>
+        ${msg("Feature flags")}
+      </stellar-button>
+    `;
+    const cameraTransform = html`
+      <div class="stack" part="stack camera-stack" ?inert=${loading}>
+        <span class="section-label section-label--spread" part="section-label">
+          ${msg('Camera')}
+          <div class="spacer"></div>
+          <span class="keyboard-only">${msg("Pan", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("panUp")} ${renderShortcutHint("panLeft")} ${renderShortcutHint("panDown")} ${renderShortcutHint("panRight")}</span>
+          <span class="keyboard-only">${msg("Zoom", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("zoomOut")} / ${renderShortcutHint("zoomIn")}</span>
+        </span>
+        <div class="cluster" part="cluster camera-cluster">
+          <stellar-field
+            type="number"
+            aria-label=${msg('Pan X', { desc: 'Input field label' })}
+            title=${msg('Pan X', { desc: 'Input field label' })}
+            .scrubDelta=${(delta: number) => delta * 10}
+            .value=${this.panX.toString()}
+            @input=${(e: Event) => {
+              this.panX = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
+            }}
+          >
+            <span slot="start" aria-hidden="true">X</span>
+          </stellar-field>
+          <stellar-field
+            type="number"
+            aria-label=${msg('Pan Y', { desc: 'Input field label' })}
+            title=${msg('Pan Y', { desc: 'Input field label' })}
+            .scrubDelta=${(delta: number) => delta * 10}
+            .value=${this.panY.toString()}
+            @input=${(e: Event) => {
+              this.panY = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
+            }}
+          >
+            <span slot="start" aria-hidden="true">Y</span>
+          </stellar-field>
+          <stellar-field
+            type="number"
+            min="0.1"
+            step="0.05"
+            aria-label=${msg('Scale', { desc: 'Input field label' })}
+            title=${msg('Scale', { desc: 'Input field label' })}
+            .scrubDelta=${(delta: number, start: number) => start * Math.expm1(Math.LN2 * delta)}
+            .value=${this.scale.toString()}
+            @input=${(e: Event) => {
+              this.scale = Number.parseFloat((e.target as HTMLInputElement).value) || 0.9;
+            }}
+          >
+            <!-- TODO: hack -->
+            <span aria-hidden="true" slot="start" style="height: 24px">${unsafeHTML(Scaling)}</span>
+          </stellar-field>
+          <stellar-button part="button reset-button" data-testid="reset-action" @click=${this.resetView}>
+            ${msg('Reset')}
+          </stellar-button>
+        </div>
+      </div>
+    `;
+    const cameraToggle = (name: string, label: string, checked: boolean, change: (enabled: boolean) => void) => html`
+      <div class="stack" part="stack" ?inert=${loading}>
+        <span class="section-label" part="section-label" id=${name}>${label}</span>
+        <stellar-button-group part="button-group" data-testid=${`${name}-group`}
+          aria-labelledby=${name} .selectedValue=${String(checked)}
+          @change=${(event: CustomEvent<ButtonGroupChangeDetail>) => change(event.detail.value === "true")}>
+          <stellar-button value="true">${msg("Enabled", { id: "camera-enabled" })}</stellar-button>
+          <stellar-button value="false">${msg("Disabled", { id: "camera-disabled" })}</stellar-button>
+        </stellar-button-group>
+      </div>
+    `;
+    const legacyScale = Number(this.resolution);
+    const previewScales = [0.5, 1, 2, 3];
+    if (legacyScale > 0 && Number.isFinite(legacyScale) && !previewScales.includes(legacyScale)) {
+      previewScales.push(legacyScale);
+      previewScales.sort((a, b) => a - b);
+    }
+    const formatPercent = new Intl.NumberFormat(getLocale(), { style: "percent" });
+    const backgroundControls = html`
           <div class="stack" part="stack">
-            <span class="section-label" part="section-label" id="backgroundLabel">${msg('Background')}</span>
+            <span class="section-label" part="section-label" id="backgroundLabel">${this.decemberUI
+              ? msg("Background color", { id: "camera-background-color" })
+              : msg("Background")}</span>
             <stellar-button-group
               part="button-group"
               aria-labelledby="backgroundLabel"
@@ -1645,6 +1760,11 @@ export class Live2DViewer extends LitElement {
               >
             ` : null}
           </div>
+    `;
+    const viewportControls = html`
+        <section class="panel" part="panel">
+          ${this.decemberUI ? null : exportActions}
+          ${this.decemberUI ? cameraTransform : backgroundControls}
           <div class="stack" part="stack" ?inert=${loading}>
             <span class="section-label" part="section-label" id="exportResolutionLabel">${msg('Export resolution')}</span>
             <stellar-button-group
@@ -1656,7 +1776,9 @@ export class Live2DViewer extends LitElement {
                 this.exportResolution = e.detail.value;
               }}
             >
-              <stellar-button value="viewport">${msg('Viewport', { desc: 'Export resolution dropdown option' })}</stellar-button>
+              <stellar-button value="viewport">${this.decemberUI
+                ? msg("View", { id: "camera-export-view" })
+                : msg("Viewport", { desc: "Export resolution dropdown option" })}</stellar-button>
               <stellar-button value="720p">720p</stellar-button>
               <stellar-button value="1080p">1080p</stellar-button>
               <stellar-button value="4k">4K</stellar-button>
@@ -1693,62 +1815,32 @@ export class Live2DViewer extends LitElement {
             </stellar-field>
           </div>
 
-<div class="stack" part="stack camera-stack" ?inert=${loading}>
-  <span class="section-label section-label--spread" part="section-label">
-    ${msg('Camera')}
-    <div class="spacer"></div>
-    <span class="keyboard-only">${msg("Pan", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("panUp")} ${renderShortcutHint("panLeft")} ${renderShortcutHint("panDown")} ${renderShortcutHint("panRight")}</span>
-    <span class="keyboard-only">${msg("Zoom", { desc: 'Label for keybinds; keep under 8 characters' })}${renderShortcutHint("zoomOut")} / ${renderShortcutHint("zoomIn")}</span>
-  </span>
-  <div class="cluster" part="cluster camera-cluster">
-    <stellar-field
-      type="number"
-      aria-label=${msg('Pan X', { desc: 'Input field label' })}
-      title=${msg('Pan X', { desc: 'Input field label' })}
-      .scrubDelta=${(delta: number) => delta * 10}
-      .value=${this.panX.toString()}
-      @input=${(e: Event) => {
-        this.panX = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
-      }}
-    >
-      <span slot="start" aria-hidden="true">X</span>
-    </stellar-field>
-    <stellar-field
-      type="number"
-      aria-label=${msg('Pan Y', { desc: 'Input field label' })}
-      title=${msg('Pan Y', { desc: 'Input field label' })}
-      .scrubDelta=${(delta: number) => delta * 10}
-      .value=${this.panY.toString()}
-      @input=${(e: Event) => {
-        this.panY = Number.parseFloat((e.target as HTMLInputElement).value) || 0;
-      }}
-    >
-      <span slot="start" aria-hidden="true">Y</span>
-    </stellar-field>
-    <stellar-field
-      type="number"
-      min="0.1"
-      step="0.05"
-      aria-label=${msg('Scale', { desc: 'Input field label' })}
-      title=${msg('Scale', { desc: 'Input field label' })}
-      .scrubDelta=${(delta: number, start: number) => start * Math.expm1(Math.LN2 * delta)}
-      .value=${this.scale.toString()}
-      @input=${(e: Event) => {
-        this.scale = Number.parseFloat((e.target as HTMLInputElement).value) || 0.9;
-      }}
-    >
-      <!-- TODO: hack -->
-      <span aria-hidden="true" slot="start" style="height: 24px">${unsafeHTML(Scaling)}</span>
-    </stellar-field>
-    <stellar-button part="button reset-button" data-testid="reset-action" @click=${this.resetView}>
-      ${msg('Reset')}
-    </stellar-button>
-  </div>
-</div>
+          ${this.decemberUI ? html`
+            ${backgroundControls}
+            ${cameraToggle("pointer-tracking", msg("Pointer / finger tracking", { id: "camera-pointer-tracking" }),
+              this.mouseTracking, enabled => this.setMouseTracking(enabled))}
+            ${cameraToggle("framing-guide", msg("Framing guide"),
+              this.showFramingPreview, enabled => { this.showFramingPreview = enabled; })}
+            <div class="stack" part="stack">
+              <span class="section-label" part="section-label" id="previewResolutionLabel">
+                ${msg("Preview resolution", { id: "camera-preview-resolution" })}
+              </span>
+              <stellar-button-group part="button-group" data-testid="preview-resolution-group"
+                aria-labelledby="previewResolutionLabel" .selectedValue=${this.resolution}
+                @change=${(event: CustomEvent<ButtonGroupChangeDetail>) => {
+                  this.resolution = event.detail.value;
+                  this.resizeRenderer();
+                }}>
+                <stellar-button value="device">${msg("Device", { desc: "Dropdown option for display resolution scale" })}</stellar-button>
+                ${previewScales.map(scale => html`
+                  <stellar-button value=${String(scale)}>${formatPercent.format(scale)}</stellar-button>
+                `)}
+              </stellar-button-group>
+            </div>
+          ` : cameraTransform}
 </section>
 
-</section>
-
+${this.decemberUI ? null : html`
 <details class="panel" part="panel advanced-panel" ?inert=${loading}>
   <summary part="advanced-summary">${msg('Advanced')}</summary>
   <div class="cluster cluster--spread" part="cluster">
@@ -1763,6 +1855,7 @@ export class Live2DViewer extends LitElement {
       }}
     >
       <option value="device">${msg('Device', { desc: 'Dropdown option for display resolution scale' })}</option>
+      ${this.resolution === "0.5" ? html`<option value="0.5">${formatPercent.format(0.5)}</option>` : null}
       <option value="1">${msg('1x', { desc: 'Dropdown option for display resolution scale' })}</option>
       <option value="1.5">${msg('1.5x', { desc: 'Dropdown option for display resolution scale' })}</option>
       <option value="2">${msg('2x', { desc: 'Dropdown option for display resolution scale' })}</option>
@@ -1806,9 +1899,12 @@ export class Live2DViewer extends LitElement {
       />
     </div>
   </div>
+  ${featureFlagsEntry}
 </details>
+`}
 
-${this.layersController && this.layers.length > 0 ? keyed(this.layersController, html`
+    `;
+    const layers = html`${this.layersController && this.layers.length > 0 ? keyed(this.layersController, html`
   <stellar-layers-panel
     class="panel"
     part="panel layers-panel"
@@ -1835,7 +1931,8 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
   </stellar-layers-panel>
 `) : null}
 
-<stellar-button part="button shortcuts-button" @click=${this.openShortcutsDialog}>
+    `;
+    const about = html`${this.decemberUI ? featureFlagsEntry : null}<stellar-button part="button shortcuts-button" @click=${this.openShortcutsDialog}>
   ${msg("Keyboard shortcuts")}
 </stellar-button>
 
@@ -1844,7 +1941,103 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
   <span part="credits-text">${msg(html`Based on <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D viewer</a>`, { id: "credits-based-on" })}</span>
   <span part="credits-text"><a part="link" target="_blank" href="https://github.com/ParasailNumerous/l2d-viewer">${msg("Source code")}</a></span>
 </div>
-</aside>
+    `;
+    const compactActions = html`
+      <div class=${this.decemberUI ? "december-actions" : "small-screen-actions-container"}
+        part="small-screen-actions-container">
+        <div class=${this.decemberUI ? "" : "small-screen-actions"} part="small-screen-actions">
+          <stellar-icon-button
+            variant="primary"
+            aria-label=${msg('Import')} title=${msg('Import')}
+            part="button import-button"
+            data-testid="import-action"
+            ?hidden=${this.disableImportFile}
+            @click=${this.openImportFile}
+          >
+            ${unsafeHTML(Upload)}
+          </stellar-icon-button>
+        </div>
+        <div class=${this.decemberUI ? "" : "small-screen-actions"} part="small-screen-actions">
+          ${!this.decemberUI ? html`
+          <stellar-icon-button variant="base" class="elevation-1" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+            ${unsafeHTML(this.isFullscreen ? Minimize : Maximize)}
+          </stellar-icon-button>
+          ` : null}
+          ${this.decemberUI && this.mouseTracking && navigator.maxTouchPoints > 0 ? html`
+            <stellar-icon-button
+              .variant=${this.panViewport ? "selected" : "base"}
+              .pressed=${this.panViewport}
+              aria-label=${msg("Enable panning", { id: "camera-pan-viewport" })}
+              title=${msg("Enable panning", { id: "camera-pan-viewport" })}
+              data-testid="pan-viewport-action"
+              @click=${() => this.setPanViewport(!this.panViewport)}>
+              <span aria-hidden="true">${unsafeHTML(this.panViewport ? MousePointer2 : MousePointer2Off)}</span>
+            </stellar-icon-button>
+          ` : null}
+          <stellar-icon-button variant="base" aria-label=${msg('Screenshot')} title=${msg('Screenshot')} class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${!this.decemberUI && this.currentModel === null}
+            ?disabled=${loading || this.currentModel === null}>
+            ${unsafeHTML(ScanSquare)}
+          </stellar-icon-button>
+          <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${!this.decemberUI && this.currentModel === null}
+            ?disabled=${!this.isRecording && (loading || this.currentModel === null)}>
+            ${unsafeHTML(Video)}
+            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} ${renderShortcutHint("record", "kbd")}
+          </stellar-button>
+        </div>
+      </div>
+
+    `;
+
+    return html`
+      <section id="viewport" part="viewport" data-testid="viewport" ?data-finding-layer=${this.findingLayer} ?inert=${loading} autofocus tabindex="0">
+        <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
+      </section>
+
+      ${this.decemberUI && this.decemberSmall ? html`
+        <stellar-icon-button variant="base" class="elevation-1 december-mobile-fullscreen" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+          ${unsafeHTML(this.isFullscreen ? Minimize : Maximize)}
+        </stellar-icon-button>
+      ` : null}
+
+      ${loadSignal ? keyed(loadSignal, html`
+        <div class="model-load-overlay">
+          <div class="model-load-center">
+            <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
+          </div>
+        </div>
+      `) : ""}
+
+      ${this.isDragging
+        ? html`
+              <div class="drop-overlay" part="drop-overlay"><span part="drop-overlay-label">${msg('Drop ZIP file', { desc: 'Text overlaid when file is being dragged over viewport' })}</span></div>
+            `
+        : ""
+      }
+
+      ${this.decemberUI ? renderDecemberShell({
+        small: this.decemberSmall,
+        selected: this.viewerTab,
+        select: (tab) => { this.viewerTab = tab; },
+        playback,
+        actions: compactActions,
+        panels: {
+          home: html`<section class="panel" part="panel" ?inert=${loading}>${motionControls}</section>`,
+          viewport: viewportControls,
+          layers,
+          about,
+        },
+      }) : html`
+      ${compactActions}
+      <aside class="elevation-3" part="controls" data-testid="controls">
+        <section class="panel" part="panel" ?inert=${loading}>
+          ${playback}
+          ${motionControls}
+        </section>
+        ${viewportControls}
+        ${layers}
+        ${about}
+      </aside>
+      `}
 
 ${this.finderChoices ? html`
   <stellar-layer-finder-menu
@@ -1866,6 +2059,10 @@ ${this.finderChoices ? html`
   @shortcuts-search=${(event: CustomEvent<string>) => { this.shortcutSearch = event.detail; }}
   @shortcuts-close=${() => { this.shortcutSearch = ""; }}
 ></stellar-shortcuts-dialog>
+<stellar-feature-flags-dialog
+  @feature-flag-change=${this.updateFeatureFlagLayout}
+  @feature-flags-close=${this.restoreFeatureFlagsFocus}
+></stellar-feature-flags-dialog>
 
 <input
   id="zipInput"
@@ -1883,10 +2080,10 @@ ${this.finderChoices ? html`
 
       <span class="elevation-3" id="status" part="status" role="status" data-testid="status">${loading ? "" : this.statusMsg}</span>
 
-      <stellar-button variant="base" data-testid="fullscreen-action" class="elevation-1 fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+      ${this.decemberUI && this.decemberSmall ? null : html`<stellar-button variant="base" data-testid="fullscreen-action" class="elevation-1 fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
         ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)}
         ${renderShortcutHint("fullscreen")}
-      </stellar-button>
+      </stellar-button>`}
     `;
   }
 }

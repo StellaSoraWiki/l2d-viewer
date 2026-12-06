@@ -10,6 +10,13 @@
 
     export const templates = {
       'background-custom': `Tùy chỉnh`,
+'camera-background-color': `Màu nền`,
+'camera-disabled': `Tắt`,
+'camera-enabled': `Bật`,
+'camera-export-view': `Vùng hiển thị`,
+'camera-pan-viewport': `Bật tính năng di chuyển`,
+'camera-pointer-tracking': `Theo dõi con trỏ / ngón tay`,
+'camera-preview-resolution': `Độ phân giải xem trước`,
 'credits-based-on': html`Dựa trên <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">trình xem Live2D của lihaohong6/StellaSoraBot</a>`,
 'layer-opacity': str`Độ mờ của ${0} (%)`,
 'layer-visibility': str`Hiển thị ${0}`,

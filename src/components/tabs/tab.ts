@@ -14,6 +14,8 @@ export class StellarTab extends LitElement {
   @property({ type: String }) value = "";
   @property({ type: Boolean, reflect: true }) selected = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  @property({ type: Boolean, reflect: true, attribute: "external-panel" }) externalPanel = false;
+  private rovingTabIndex?: number;
   private readonly tabId = `stellar-tab-${++nextTabId}`;
   private readonly panelId = `${this.tabId}-panel`;
 
@@ -22,6 +24,21 @@ export class StellarTab extends LitElement {
     css`
       :host {
         display: inline-flex;
+      }
+
+      :host([external-panel]) button {
+        display: grid;
+        place-items: center;
+        inline-size: 100%;
+        border: 0;
+      }
+
+      :host([external-panel][selected]) button {
+        background: linear-gradient(180deg, transparent 25%, var(--stellar-primary) 100%);
+      }
+
+      :host([external-panel]) ::slotted([slot="label"]) {
+        display: flex;
       }
 
       button {
@@ -70,7 +87,7 @@ export class StellarTab extends LitElement {
     this.setAttribute("aria-label", this.label);
     this.setAttribute("aria-selected", String(this.selected));
     this.setAttribute("aria-disabled", String(this.disabled));
-    this.tabIndex = this.selected && !this.disabled ? 0 : -1;
+    this.tabIndex = this.disabled ? -1 : (this.rovingTabIndex ?? (this.selected ? 0 : -1));
   }
 
   override render() {
@@ -87,7 +104,7 @@ export class StellarTab extends LitElement {
       >
         <slot name="label">${this.label}</slot>
       </button>
-      <div
+      ${this.externalPanel ? null : html`<div
         id=${this.panelId}
         role="tabpanel"
         aria-label=${this.label || msg("Tab panel")}
@@ -95,7 +112,7 @@ export class StellarTab extends LitElement {
         tabindex="0"
       >
         <slot></slot>
-      </div>
+      </div>`}
     `;
   }
 
@@ -103,7 +120,8 @@ export class StellarTab extends LitElement {
     super.focus(options);
   }
 
-  setTabIndex(tabIndex: number): void {
+  setTabIndex(tabIndex: number, roving = false): void {
+    if (roving) this.rovingTabIndex = tabIndex;
     this.tabIndex = tabIndex;
   }
 

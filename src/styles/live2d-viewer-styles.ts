@@ -1,6 +1,8 @@
 import { css, unsafeCSS } from 'lit';
 import stellarStyles from './stellar.module.css?raw';
 
+export const SMALL_SCREEN_WIDTH = 768;
+
 export const live2DViewerStyles = css`
   ${unsafeCSS(stellarStyles)}
 
@@ -437,7 +439,7 @@ export const live2DViewerStyles = css`
     pointer-events: auto;
   }
 
-  @container (width < 768px) {
+  @container (width < ${unsafeCSS(SMALL_SCREEN_WIDTH)}px) {
     .model-load-center {
       bottom: var(--small-screen-sheet-height);
     }

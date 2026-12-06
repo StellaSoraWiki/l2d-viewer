@@ -10,6 +10,13 @@
 
     export const templates = {
       'background-custom': `自定义`,
+'camera-background-color': `背景颜色`,
+'camera-disabled': `已停用`,
+'camera-enabled': `已启用`,
+'camera-export-view': `视口`,
+'camera-pan-viewport': `启用平移`,
+'camera-pointer-tracking': `指针 / 手指跟踪`,
+'camera-preview-resolution': `预览分辨率`,
 'credits-based-on': html`基于 <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D 查看器</a>`,
 'layer-finder-action': `在视口中查找图层`,
 'layer-finder-choices': `此处的图层`,
