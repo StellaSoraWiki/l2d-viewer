@@ -45,7 +45,6 @@ export const decemberShellStyles = css`
     grid-column: 1 / -1;
     --playback-inline-padding: 8px;
     --playback-control-gap: 10px;
-    --playback-controls-padding: 0px;
   }
 
   .december-panel {
