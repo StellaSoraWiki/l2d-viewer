@@ -1,31 +1,34 @@
-export type FeatureFlag = "december-ui";
+type FlagValue = string | number | boolean;
 
-const featureFlags: Record<FeatureFlag, {
-  defaultEnabled: boolean;
+interface FlagDefinition<T extends FlagValue> {
+  defaultValue: T;
   visibility: "internal" | "public";
-}> = {
-  "december-ui": { defaultEnabled: false, visibility: "internal" },
-};
-
-const storageKey = (flag: FeatureFlag) => `l2d-viewer:flag:${flag}`;
-
-function parseFlag(value: string | null): boolean | undefined {
-  if (value === "1") return true;
-  if (value === "0") return false;
-  return undefined;
 }
 
-export function isFeatureEnabled(flag: FeatureFlag): boolean {
-  const definition = featureFlags[flag];
-  if (typeof window === "undefined") return definition.defaultEnabled;
+interface FeatureFlagValues {
+  "december-ui": boolean;
+}
 
-  if (definition.visibility === "public") {
+export type FeatureFlag = keyof FeatureFlagValues;
+
+const featureFlags: { [K in FeatureFlag]: FlagDefinition<FeatureFlagValues[K]> } = {
+  "december-ui": { defaultValue: false, visibility: "internal" },
+};
+
+export function getFeatureFlag<K extends FeatureFlag>(flag: K): FeatureFlagValues[K] {
+  const { defaultValue, visibility } = featureFlags[flag];
+  if (visibility === "public" && typeof window !== "undefined") {
     try {
-      return parseFlag(window.localStorage.getItem(storageKey(flag))) ?? definition.defaultEnabled;
+      const stored = window.localStorage.getItem(`l2d-viewer:flag:${flag}`);
+      if (stored !== null) {
+        const value: unknown = JSON.parse(stored);
+        if (typeof value === typeof defaultValue && (typeof value !== "number" || Number.isFinite(value))) {
+          return value as FeatureFlagValues[K];
+        }
+      }
     } catch {
-      // Embedded viewers can run with browser storage disabled.
+      // Use the default when storage is unavailable or the saved value is invalid.
     }
   }
-
-  return definition.defaultEnabled;
+  return defaultValue;
 }
