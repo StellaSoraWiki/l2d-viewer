@@ -132,7 +132,13 @@ export const decemberShellStyles = css`
   }
 
   .december-shell[data-small] ~ #status {
-    top: var(--december-safe-top);
+    top: calc(max(8px, var(--december-safe-top)) + var(--stellar-min-touch-target) + 8px);
+  }
+
+  .december-mobile-fullscreen {
+    position: absolute;
+    top: max(8px, var(--december-safe-top));
+    right: max(8px, var(--december-safe-right));
   }
 
   .december-shell ~ .fullscreen-action {

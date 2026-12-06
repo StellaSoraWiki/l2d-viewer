@@ -1950,7 +1950,7 @@ ${this.decemberUI ? null : html`
           </stellar-icon-button>
         </div>
         <div class=${this.decemberUI ? "" : "small-screen-actions"} part="small-screen-actions">
-          ${!this.decemberUI || this.decemberSmall ? html`
+          ${!this.decemberUI ? html`
           <stellar-icon-button variant="base" class="elevation-1" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
             ${unsafeHTML(this.isFullscreen ? Minimize : Maximize)}
           </stellar-icon-button>
@@ -1984,6 +1984,12 @@ ${this.decemberUI ? null : html`
       <section id="viewport" part="viewport" data-testid="viewport" ?data-finding-layer=${this.findingLayer} ?inert=${loading} autofocus tabindex="0">
         <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
       </section>
+
+      ${this.decemberUI && this.decemberSmall ? html`
+        <stellar-icon-button variant="base" class="elevation-1 december-mobile-fullscreen" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+          ${unsafeHTML(this.isFullscreen ? Minimize : Maximize)}
+        </stellar-icon-button>
+      ` : null}
 
       ${loadSignal ? keyed(loadSignal, html`
         <div class="model-load-overlay">

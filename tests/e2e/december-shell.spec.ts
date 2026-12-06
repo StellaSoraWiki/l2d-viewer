@@ -31,7 +31,7 @@ for (const small of [true, false]) {
     await page.getByTestId("viewport").focus();
     await testInfo.attach("December shell", { body: await page.screenshot(), contentType: "image/png" });
     if (small) {
-      await tabThrough(importButton, shell.getByRole("button", { name: "Toggle fullscreen" }), screenshot, record);
+      await tabThrough(page.getByTestId("viewer").getByTestId("fullscreen-action").getByRole("button"), importButton, screenshot, record);
     }
     await tabThrough(toggle, seek, loop, tab, panel);
     if (!small) {
@@ -70,13 +70,18 @@ for (const small of [true, false]) {
       expect(playBounds.left).toBe(20);
       expect(playBounds.right).toBe((small ? 390 : 1280) - 24);
       if (small) {
+        const fullscreen = await bounds(page.getByTestId("viewer").getByTestId("fullscreen-action"));
+        const status = await bounds(page.getByTestId("status"));
+        expect(fullscreen.top).toBe(28);
+        expect(fullscreen.right).toBe(390 - 24);
+        expect(status.top).toBeGreaterThanOrEqual(fullscreen.bottom);
         const importBounds = await bounds(importButton);
         expect(importBounds.left).toBe(33);
         const panelBounds = await bounds(shell.locator(".december-content"));
         expect(panelBounds.bottom).toBeLessThanOrEqual(844 - 34);
       } else {
         expect(playBounds.top).toBe(28);
-        const fullscreen = await bounds(page.getByRole("button", { name: "Toggle fullscreen" }));
+        const fullscreen = await bounds(page.getByTestId("viewer").locator(".fullscreen-action"));
         expect(fullscreen.right).toBe(1280 - 24);
         expect(fullscreen.bottom).toBe(800 - 34);
       }
