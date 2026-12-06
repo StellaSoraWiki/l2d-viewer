@@ -312,7 +312,12 @@ export const live2DViewerStyles = css`
     resize: horizontal;
     max-width: calc(100% - calc(var(--space) * 8));
     max-height: var(--controls-max-height);
-    padding: var(--space);
+    --controls-padding: var(--space);
+    padding:
+      max(var(--controls-padding), env(safe-area-inset-top, 0px))
+      max(var(--controls-padding), env(safe-area-inset-right, 0px))
+      max(var(--controls-padding), env(safe-area-inset-bottom, 0px))
+      max(var(--controls-padding), env(safe-area-inset-left, 0px));
     overflow-y: auto;
     scroll-snap-type: y proximity;
     display: flex;
@@ -381,8 +386,12 @@ export const live2DViewerStyles = css`
 
   .fullscreen-action {
     position: absolute;
-    inset-inline-end: calc(var(--space) * 2);
-    inset-block-end: calc(var(--space) * 2);
+    inset-inline-end: max(calc(var(--space) * 2), env(safe-area-inset-right, 0px));
+    inset-block-end: max(calc(var(--space) * 2), env(safe-area-inset-bottom, 0px));
+  }
+
+  .fullscreen-action:dir(rtl) {
+    inset-inline-end: max(calc(var(--space) * 2), env(safe-area-inset-left, 0px));
   }
 
   /* WebKit workaround */
@@ -414,7 +423,8 @@ export const live2DViewerStyles = css`
     justify-content: space-between;
     flex-wrap: wrap;
     z-index: 11;
-    inset-inline: calc(var(--space) * 2);
+    left: max(calc(var(--space) * 2), env(safe-area-inset-left, 0px));
+    right: max(calc(var(--space) * 2), env(safe-area-inset-right, 0px));
     gap: calc(var(--space) * 2);
     bottom: calc(var(--small-screen-sheet-height) + calc(var(--space) * 1));
     pointer-events: none;
@@ -441,7 +451,7 @@ export const live2DViewerStyles = css`
     min-width: auto;
     max-width: none;
     height: var(--small-screen-sheet-height);
-    padding: calc(var(--space) * 2) calc(var(--space) * 2) max(calc(var(--space) * 2), env(safe-area-inset-bottom));
+    --controls-padding: calc(var(--space) * 2);
     border-radius: 12px 12px 0 0;
     overscroll-behavior: contain;
     display: flex;
