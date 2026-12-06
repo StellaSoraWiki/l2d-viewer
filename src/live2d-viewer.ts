@@ -19,7 +19,6 @@ import { LayerFinder } from "./viewport/layer-finder.js";
 import type { FinderChoices } from "./viewport/layer-finder.js";
 import { LayersController } from "./model/layers-controller.js";
 import type { ModelLayer } from "./model/layers-controller.js";
-import { readViewerEdition, saveViewerEdition, type ViewerEdition } from "./layout/viewer-edition.js";
 import "./components/feature-flags-dialog/feature-flags-dialog.js";
 import type { StellarFeatureFlagsDialog } from "./components/feature-flags-dialog/feature-flags-dialog.js";
 import { getFeatureFlag } from "./feature-flags.js";
@@ -239,25 +238,16 @@ export class Live2DViewer extends LitElement {
 
   static override styles = [modernNormalizeStyles, live2DViewerStyles, decemberShellStyles];
 
-  private readonly decemberAvailable = getFeatureFlag("december-ui");
-  @state() private viewerEdition = readViewerEdition();
-  private editionAtDialogOpen?: ViewerEdition;
-
-  private get decemberUI(): boolean {
-    return this.decemberAvailable && this.viewerEdition === "december";
-  }
+  @state() private decemberUI = getFeatureFlag("december-ui");
+  private decemberAtDialogOpen = false;
   @state() private decemberSmall = false;
   @state() private viewerTab: ViewerTab = "home";
-  private readonly layoutResizeObserver = this.decemberAvailable
-    ? new ResizeObserver(() => { this.decemberSmall = this.isSmallScreen(); })
-    : undefined;
+  private readonly layoutResizeObserver = new ResizeObserver(() => { this.decemberSmall = this.isSmallScreen(); });
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.layoutResizeObserver) {
-      this.decemberSmall = this.isSmallScreen();
-      this.layoutResizeObserver.observe(this);
-    }
+    this.decemberSmall = this.isSmallScreen();
+    this.layoutResizeObserver.observe(this);
     if (!this.abortController.signal.aborted) return;
     this.abortController = new AbortController();
     const { signal } = this.abortController;
@@ -291,7 +281,7 @@ export class Live2DViewer extends LitElement {
 
   override updated(changedProperties: Map<string, unknown>): void {
     this.lang = getLocale();
-    if (changedProperties.has("viewerEdition")) this.updatePlaybackBar(this.playbackSnapshot);
+    if (changedProperties.has("decemberUI")) this.updatePlaybackBar(this.playbackSnapshot);
     if (["panX", "panY", "scale", "exportResolution", "customWidth", "customHeight"]
       .some(property => changedProperties.has(property))) {
       this.updateView();
@@ -311,7 +301,7 @@ export class Live2DViewer extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.layoutResizeObserver?.disconnect();
+    this.layoutResizeObserver.disconnect();
     this.resetLayerFinder();
     this.viewportPressedKeys.clear();
     this.stopKeyLoop();
@@ -766,14 +756,13 @@ export class Live2DViewer extends LitElement {
   }
 
   private openFeatureFlags(event: MouseEvent): void {
-    this.editionAtDialogOpen = this.viewerEdition;
+    this.decemberAtDialogOpen = this.decemberUI;
     this.handleViewportBlur();
     this.featureFlagsDialog?.showModal(event.currentTarget as HTMLElement);
   }
 
-  private changeViewerEdition(event: CustomEvent<ViewerEdition>): void {
-    this.viewerEdition = event.detail;
-    saveViewerEdition(this.viewerEdition);
+  private updateFeatureFlagLayout(): void {
+    this.decemberUI = getFeatureFlag("december-ui");
   }
 
   private async restoreFeatureFlagsFocus(): Promise<void> {
@@ -782,7 +771,7 @@ export class Live2DViewer extends LitElement {
     const entry = this.renderRoot.querySelector<HTMLElement>("[data-feature-flags-entry]");
     const advanced = entry?.closest("details");
     if (advanced) advanced.open = true;
-    if (this.editionAtDialogOpen !== this.viewerEdition || !entry?.matches(":focus-within")) {
+    if (this.decemberAtDialogOpen !== this.decemberUI || !entry?.matches(":focus-within")) {
       entry?.focus();
     }
   }
@@ -1960,8 +1949,7 @@ ${this.finderChoices ? html`
   @shortcuts-close=${() => { this.shortcutSearch = ""; }}
 ></stellar-shortcuts-dialog>
 <stellar-feature-flags-dialog
-  .edition=${this.decemberAvailable ? this.viewerEdition : undefined}
-  @edition-change=${this.changeViewerEdition}
+  @feature-flag-change=${this.updateFeatureFlagLayout}
   @feature-flags-close=${this.restoreFeatureFlagsFocus}
 ></stellar-feature-flags-dialog>
 

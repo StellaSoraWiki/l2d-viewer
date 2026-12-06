@@ -19,18 +19,21 @@ for (const small of [true, false]) {
     const viewport = page.getByTestId("viewport");
     const playback = shell.locator("stellar-playback-bar");
     const seek = playback.getByRole("slider");
-    await playback.getByRole("button", { name: "Stop playback" }).click();
+    const togglePlayback = playback.getByTestId("playback-toggle");
+    await expect(playback).toHaveJSProperty("playing", true);
+    await togglePlayback.click();
     await seek.press("End");
     const pausedTime = await seek.inputValue();
     expect(Number(pausedTime)).toBeGreaterThan(0);
 
-    const featureFlags = page.getByRole("button", { name: "Feature flags", exact: true });
-    const dialog = page.getByRole("dialog", { name: "Feature flags" });
-    const november = dialog.getByRole("radio", { name: "November 2026" });
-    const december = dialog.getByRole("radio", { name: "December 2026" });
+    const featureFlags = viewer.locator("[data-feature-flags-entry]");
+    const dialog = viewer.locator("stellar-feature-flags-dialog").getByRole("dialog", { includeHidden: true });
+    const redesign = dialog.locator('[data-feature-flag="december-ui"]');
+    const november = redesign.locator('stellar-button[value="false"]').getByRole("radio");
+    const december = redesign.locator('stellar-button[value="true"]').getByRole("radio");
 
     await expect(shell).not.toHaveClass("december-shell");
-    await viewer.locator("summary").filter({ hasText: "Advanced" }).click();
+    await viewer.locator('[part="advanced-summary"]').click();
     await viewer.locator("#displayResolutionSelect").selectOption("1.5");
     await viewer.evaluate(el => {
       const state = el as unknown as ViewerTestState;
@@ -52,26 +55,31 @@ for (const small of [true, false]) {
       await expect(viewport.locator("canvas")).toBeVisible();
       await expect(seek).toBeEnabled();
       await expect(seek).toHaveValue(pausedTime);
-      await expect(playback.getByRole("button", { name: "Start playback" })).toBeEnabled();
+      await expect(togglePlayback).toBeEnabled();
+      await expect(playback).toHaveJSProperty("playing", false);
     };
 
     await featureFlags.click();
     await expect(november).toBeChecked();
-    await expect(dialog.getByText("No public feature flags are available.")).toBeVisible();
-    await expect(dialog.locator("input")).toHaveCount(2);
+    const search = dialog.locator("header").getByRole("textbox");
+    await search.fill("unmatched");
+    await expect(redesign).toBeHidden();
+    await expect(dialog.getByRole("status")).toBeVisible();
+    await search.clear();
+    await expect(redesign).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`feature-flags-${size}.png`) });
 
-    await december.check();
+    await december.click();
     await expect(shell).toHaveClass("december-shell");
     await expect(december).toBeChecked();
     await expectStatePreserved();
-    await dialog.getByRole("button", { name: "Close" }).click();
+    await dialog.locator("header").getByRole("button").click();
     await expect(featureFlags).toBeFocused();
     await expect(featureFlags).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath(`december-edition-${size}.png`) });
 
     await featureFlags.click();
-    await november.check();
+    await november.click();
     await expect(shell).not.toHaveClass("december-shell");
     await expectStatePreserved();
     await page.keyboard.press("Escape");
@@ -82,12 +90,12 @@ for (const small of [true, false]) {
 
     await gotoViewer(page);
     await expect(shell).not.toHaveClass("december-shell");
-    await viewer.locator("summary").filter({ hasText: "Advanced" }).click();
+    await viewer.locator('[part="advanced-summary"]').click();
     await featureFlags.click();
-    await december.check();
+    await december.click();
     await gotoViewer(page);
     await expect(shell).toHaveClass("december-shell");
-    await shell.getByRole("tab", { name: "About" }).click();
+    await shell.locator("#viewer-tab-about").click();
     await featureFlags.click();
     await expect(december).toBeChecked();
   });
@@ -97,39 +105,42 @@ test("edits public flag values and ignores URL overrides", async ({ page }) => {
   await page.route("**/src/feature-flags.ts*", async route => {
     const response = await route.fetch();
     const body = (await response.text()).replace(/const featureFlags = \{/, `const featureFlags = {
+      "sample-internal": { defaultValue: true, visibility: "internal" },
       "sample-boolean": { defaultValue: false, visibility: "public", label: () => "Sample boolean" },
       "sample-number": { defaultValue: 2, visibility: "public", label: () => "Sample number" },
       "sample-string": { defaultValue: "original", visibility: "public", label: () => "Sample string" },`);
     await route.fulfill({ response, body });
   });
-  await page.goto("/?sample-boolean=true&sample-number=99&sample-string=url&december-ui=false&edition=december");
+  await page.goto("/?sample-boolean=true&sample-number=99&sample-string=url&december-ui=true&edition=december");
   const viewer = page.getByTestId("viewer");
   const open = async () => {
-    await viewer.locator("summary").filter({ hasText: "Advanced" }).click();
-    await viewer.getByRole("button", { name: "Feature flags" }).click();
+    await viewer.locator('[part="advanced-summary"]').click();
+    await viewer.locator("[data-feature-flags-entry]").click();
   };
   await open();
 
-  const dialog = page.getByRole("dialog", { name: "Feature flags" });
-  const bool = dialog.getByRole("checkbox", { name: "Sample boolean" });
-  const numeric = dialog.getByRole("spinbutton", { name: "Sample number" });
-  const string = dialog.getByRole("textbox", { name: "Sample string" });
-  await expect(dialog.getByRole("radio", { name: "November 2026" })).toBeChecked();
+  const dialog = viewer.locator("stellar-feature-flags-dialog").getByRole("dialog", { includeHidden: true });
+  const boolean = dialog.locator('[data-feature-flag="sample-boolean"]');
+  const bool = boolean.locator('stellar-button[value="true"]').getByRole("radio");
+  const numeric = dialog.locator('[data-feature-flag="sample-number"]').getByRole("spinbutton");
+  const string = dialog.locator('[data-feature-flag="sample-string"]').getByRole("textbox");
+  await expect(dialog.locator('[data-feature-flag="december-ui"]').locator('stellar-button[value="false"]').getByRole("radio")).toBeChecked();
+  await expect(dialog.getByRole("listitem")).toHaveCount(4);
   await expect(bool).not.toBeChecked();
   await expect(numeric).toHaveValue("2");
   await expect(string).toHaveValue("original");
-  await expect(dialog.locator("input")).toHaveCount(5);
 
-  await bool.check();
+  await bool.click();
   await string.fill("updated");
   await string.press("Enter");
   await numeric.fill("");
   await numeric.press("Enter");
   await expect(numeric).toHaveValue("2");
-  await expect(dialog.getByRole("status")).toHaveText("Enter a valid number.");
+  await expect(numeric).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByRole("alert")).toBeVisible();
   await numeric.fill("4.5");
   await numeric.blur();
-  await expect(dialog.getByRole("status")).toHaveCount(0);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
 
   await page.reload();
   await open();

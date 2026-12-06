@@ -1,105 +1,34 @@
 import { localized, msg } from "@lit/localize";
 import { css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { X } from "lucide-static";
-import { getPublicFeatureFlags, setPublicFeatureFlag } from "../../feature-flags.js";
-import type { ViewerEdition } from "../../layout/viewer-edition.js";
+import { Search, X } from "lucide-static";
+import { getPublicFeatureFlags, setPublicFeatureFlag, type FeatureFlag, type FlagValue } from "../../feature-flags.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
 import { StellarDialog } from "../dialog/dialog.js";
+import { searchableListStyles } from "../dialog/searchable-list-styles.js";
+import type { ButtonGroupChangeDetail } from "../button-group/button-group.js";
+import type { StellarField } from "../field/field.js";
+import "../button/button.js";
+import "../button-group/button-group.js";
+import "../field/field.js";
+import "../icon-button/icon-button.js";
+import "../list/list.js";
+import "../list-item/list-item.js";
 
 @localized()
 @customElement("stellar-feature-flags-dialog")
 export class StellarFeatureFlagsDialog extends StellarDialog {
-  @property({ attribute: false }) edition?: ViewerEdition;
-  @state() private invalidFlag?: string;
+  @query(".results") private results!: HTMLElement;
+  @state() private search = "";
+  @state() private invalidFlag?: FeatureFlag;
 
-  static override styles = [modernNormalizeStyles, StellarDialog.styles, css`
-    dialog[open] {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    header, label, .editions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    header, .flag {
-      justify-content: space-between;
-    }
-
-    h1, p, fieldset {
-      margin: 0;
-    }
-
-    h1 {
-      font-size: 1.375rem;
-      font-weight: 400;
-    }
-
-    button {
-      display: grid;
-      place-items: center;
-      min-inline-size: 36px;
-      min-block-size: 36px;
-      border: 0;
-      border-radius: var(--stellar-radius-base);
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-    }
-
-    button:hover {
-      background: var(--stellar-surface);
-    }
-
-    section {
-      overflow: auto;
-      min-block-size: 0;
-    }
-
-    .flag {
-      flex-wrap: wrap;
-      margin-block: 4px;
-    }
-
-    .flag-error {
-      font-size: 0.875rem;
-      margin-block-end: 8px;
-    }
-
-    .flag input {
+  static override styles = [modernNormalizeStyles, StellarDialog.styles, searchableListStyles, css`
+    .flag-field {
+      inline-size: 10rem;
       max-inline-size: 100%;
-    }
-
-    footer {
-      border-block-start: 1px solid color-mix(in oklab, currentColor 25%, transparent);
-      padding-block-start: 12px;
-    }
-
-    fieldset {
-      border: 0;
-      padding: 0;
-      min-inline-size: 0;
-    }
-
-    legend {
-      font-weight: 600;
-      margin-block-end: 8px;
-    }
-
-    .editions {
-      flex-wrap: wrap;
-      column-gap: 16px;
-    }
-
-    #edition-hint {
-      margin-block-start: 8px;
-      font-size: 0.875rem;
     }
   `];
 
@@ -110,21 +39,34 @@ export class StellarFeatureFlagsDialog extends StellarDialog {
   showModal(invoker: HTMLElement): void {
     if (this.open) return;
     invoker.focus({ preventScroll: true });
+    this.dialog.scrollTop = 0;
+    this.results.scrollTop = 0;
     this.requestUpdate();
     this.dialog.showModal();
   }
 
-  private renderFlag({ flag, label, value }: ReturnType<typeof getPublicFeatureFlags>[number]) {
+  private changeFlag(flag: FeatureFlag, value: FlagValue): void {
+    setPublicFeatureFlag(flag, value);
+    if (this.invalidFlag === flag) this.invalidFlag = undefined;
+    this.requestUpdate();
+    this.dispatchEvent(new Event("feature-flag-change"));
+  }
+
+  private renderControl({ flag, label, value }: ReturnType<typeof getPublicFeatureFlags>[number]) {
     if (typeof value === "boolean") {
-      return html`<label class="flag">${label}<input type="checkbox" .checked=${live(value)}
-        @change=${(event: Event) => setPublicFeatureFlag(flag, (event.currentTarget as HTMLInputElement).checked)}>
-      </label>`;
+      return html`
+        <stellar-button-group slot="end" aria-label=${label} .selectedValue=${String(value)}
+          @change=${(event: CustomEvent<ButtonGroupChangeDetail>) => this.changeFlag(flag, event.detail.value === "true")}>
+          <stellar-button value="true">${msg("True")}</stellar-button>
+          <stellar-button value="false">${msg("False")}</stellar-button>
+        </stellar-button-group>
+      `;
     }
     const invalid = this.invalidFlag === flag;
-    return html`<label class="flag">${label}
-      <input type=${typeof value === "number" ? "number" : "text"} step="any"
-        .value=${live(String(value))}
-        aria-invalid=${invalid ? "true" : "false"}
+    return html`
+      <input slot="end" class="flag-field" type=${typeof value === "number" ? "number" : "text"} step="any"
+        aria-label=${label} .value=${live(String(value))}
+        aria-invalid=${invalid ? "true" : nothing}
         aria-describedby=${invalid ? "flag-error" : nothing}
         @keydown=${(event: KeyboardEvent) => {
           if (event.key === "Enter" && !event.isComposing) (event.currentTarget as HTMLInputElement).blur();
@@ -137,46 +79,47 @@ export class StellarFeatureFlagsDialog extends StellarDialog {
             input.value = String(value);
             return;
           }
-          if (this.invalidFlag === flag) this.invalidFlag = undefined;
-          setPublicFeatureFlag(flag, next);
-          this.requestUpdate();
+          this.changeFlag(flag, next);
         }}>
-    </label>
-    ${invalid ? html`<p id="flag-error" class="flag-error" role="status">${msg("Enter a valid number.")}</p>` : null}`;
-  }
-
-  private renderEdition(edition: ViewerEdition, label: string) {
-    return html`<label><input type="radio" name="edition" .checked=${live(this.edition === edition)}
-      @change=${() => this.dispatchEvent(new CustomEvent("edition-change", { detail: edition }))}>
-      ${label}
-    </label>`;
+    `;
   }
 
   override render() {
-    const flags = getPublicFeatureFlags();
+    const query = this.search.trim().toLocaleLowerCase();
+    const flags = getPublicFeatureFlags().filter(({ label }) => label.toLocaleLowerCase().includes(query));
+    const searchLabel = msg("Search feature flags");
     return this.renderDialog(html`
       <header>
-        <h1 id="title">${msg("Feature flags")}</h1>
-        <button type="button" aria-label=${msg("Close")} autofocus @click=${() => this.dialog.close()}>
-          <span aria-hidden="true">${unsafeHTML(X)}</span>
-        </button>
+        <div class="heading">
+          <h1 id="title">${msg("Feature flags")}</h1>
+          <stellar-icon-button aria-label=${msg("Close")} @click=${() => this.dialog.close()}>
+            <span aria-hidden="true">${unsafeHTML(X)}</span>
+          </stellar-icon-button>
+        </div>
+        <p>Experimental</p>
+        <stellar-field inputmode="search" aria-label=${searchLabel} placeholder=${searchLabel}
+          .value=${live(this.search)}
+          @input=${(event: Event) => {
+            this.search = (event.currentTarget as StellarField).value;
+            this.results.scrollTop = 0;
+          }}>
+          <span slot="start" aria-hidden="true">${unsafeHTML(Search)}</span>
+        </stellar-field>
       </header>
-      <section>
-        ${flags.length ? flags.map(flag => this.renderFlag(flag)) : html`<p>${msg("No public feature flags are available.")}</p>`}
-      </section>
-      ${this.edition ? html`
-        <footer>
-          <fieldset aria-describedby="edition-hint">
-            <legend>${msg("Viewer edition")}</legend>
-            <div class="editions">
-              ${this.renderEdition("november", msg("November 2026"))}
-              ${this.renderEdition("december", msg("December 2026"))}
-            </div>
-          </fieldset>
-          <p id="edition-hint">${msg("Switching keeps your active model and viewer settings.")}</p>
-        </footer>
-      ` : null}
+      <div class="results" tabindex="0">
+        <p role="status">${flags.length ? "" : msg("No matching feature flags.")}</p>
+        <stellar-list role="list">
+          ${repeat(flags, row => row.flag, row => html`
+            <stellar-list-item role="listitem" data-feature-flag=${row.flag}>
+              <span slot="label">${row.label}</span>
+              ${this.renderControl(row)}
+            </stellar-list-item>
+            ${this.invalidFlag === row.flag ? html`<p id="flag-error" role="alert">${msg("Enter a valid number.")}</p>` : nothing}
+          `)}
+        </stellar-list>
+      </div>
     `, "title", () => {
+      this.search = "";
       this.invalidFlag = undefined;
       this.dispatchEvent(new Event("feature-flags-close"));
     });

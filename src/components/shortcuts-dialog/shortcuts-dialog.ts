@@ -7,6 +7,7 @@ import "../icon-button/icon-button.js";
 import "../field/field.js";
 import "../list/list.js";
 import "../list-item/list-item.js";
+import { searchableListStyles } from "../dialog/searchable-list-styles.js";
 import { StellarDialog } from "../dialog/dialog.js";
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
 import type { StellarField } from "../field/field.js";
@@ -28,70 +29,11 @@ export class StellarShortcutsDialog extends StellarDialog {
   @query(".results") private results!: HTMLElement;
   @query("stellar-field") private searchField!: StellarField;
 
-  static override styles = [modernNormalizeStyles, StellarDialog.styles, css`
-    dialog[open] {
-      display: flex;
-      flex-direction: column;
-    }
-
-    header {
-      display: grid;
-      flex-shrink: 0;
-      gap: 8px;
-      padding: 0 0 12px;
-    }
-
-    .heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    h1, h2, p {
-      margin: 0;
-    }
-
-    h1 {
-      font-size: 1.375rem;
-      font-weight: 400;
-      overflow-wrap: anywhere;
-    }
-
+  static override styles = [modernNormalizeStyles, StellarDialog.styles, searchableListStyles, css`
     h2 {
+      margin: 0;
       font-size: 0.875rem;
       margin-block: 12px 4px;
-    }
-
-    stellar-field {
-      display: block;
-    }
-
-    .results {
-      overflow: auto;
-      min-block-size: 0;
-    }
-
-    stellar-list-item::part(row) {
-      flex-wrap: wrap;
-      gap: 4px 8px;
-      padding-block: 4px;
-    }
-
-    stellar-list-item::part(start) {
-      flex: 1 1 12rem;
-    }
-
-    stellar-list-item::part(end) {
-      flex: 0 1 auto;
-      min-inline-size: 0;
-      margin-inline-start: auto;
-    }
-
-    stellar-list-item > [slot="label"],
-    stellar-list-item::part(label) {
-      white-space: normal;
-      overflow-wrap: anywhere;
     }
 
     .bindings {

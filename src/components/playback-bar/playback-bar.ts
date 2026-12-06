@@ -158,6 +158,7 @@ export class StellarPlaybackBar extends LitElement {
           <button
             class="focus-ring"
             type="button"
+            data-testid="playback-toggle"
             aria-label=${playLabel}
             title=${playLabel}
             ?disabled=${max <= 0}
