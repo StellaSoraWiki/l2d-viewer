@@ -93,7 +93,8 @@ export class StellarLayersPanel extends LitElement {
       font-weight: 500;
     }
 
-    stellar-list-item {
+    /* Render all rows while focused so the browser can scroll to the focused control. */
+    stellar-list:not(:focus-within) stellar-list-item {
       content-visibility: auto;
       contain-intrinsic-block-size: auto var(--stellar-min-touch-target, 48px);
     }
