@@ -157,6 +157,10 @@ export const decemberShellStyles = css`
     border-radius: 12px 12px 0 0;
   }
 
+  .december-shell[data-small] .december-content:has(> #viewer-panel-layers:not([hidden])) {
+    padding-block-start: 0;
+  }
+
   .december-shell[data-small] .december-actions {
     margin-block-start: 0;
   }
