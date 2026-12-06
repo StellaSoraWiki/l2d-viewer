@@ -4,11 +4,10 @@ Design token export from FIgma: TODO
 
 ## Adaptive
 
-TODO: Is this duplicating  Layout? Rewrite to just to just tal about breakpoints and what we're doing
-
-On coarse [@media pointer](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/pointer), the Min Touch Target is set to 44dp and Min Dense Touch Target to 32dp. When the pointer is fine, the Min Touch Target is set to 32dp and the Min Dense Touch Target is set to 24dp. This exceeds the [minimum target size for WCAG](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), and hits [level AAA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) on touchscreen devices..
-
-There is a mobile and desktop breakpoint like the current design, but if feasible, perhaps it could be controlled based on aspect ratio instead of viewport width?
+Choose the layout using the viewer’s available inline width. Start with the
+existing 768px breakpoint (small below 768px, desktop at 768px and above).
+Keep the threshold in one place so it can be adjusted after layout review.
+Pointer-specific target sizes are defined under Layout.
 
 ## Design system
 
@@ -20,6 +19,11 @@ MiSans on wiki, system font elsewhere
 Noto Sans or MiSans is preferred in mockups (Previously Inter)
 
 No CSS variable, just inherited
+
+| Role | Size | Weight | Use |
+| --- | --- | --- | --- |
+| Title | 22px | Regular (400) | Dialog titles, including Keyboard shortcuts |
+| Heading | 24px | Semibold (600) | Section headings such as Motion group and Background color |
 
 ### Colour
 
@@ -65,10 +69,10 @@ space is entirely dropped from previous design system.
 
 - Min Touch Target
   - Minimum touch target for most actions and buttons. This needs to hit [WCAG Target Size AAA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced) on touch devices, or other coarse input methods.
-  - 44px on touch input (pointer coarse), 36px otherwise
+  - 44px for a coarse pointer, 36px for a fine pointer
 - Min Dense Touch Target
-  - Minimum touch target for actions that benefit greatly from high density like tile items. This needs to hit [WCAG Target Size AAA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum) in all cases.
-  - 32px on touch input (pointer coarse), 24px otherwise
+  - Minimum touch target for actions that benefit greatly from high density like tile items. These dimensions meet the [WCAG 2.2 AA size threshold](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum).
+  - 32px for a coarse pointer, 28px for a fine pointer
 - Radius Base
   -  Border radius/rounding on most elements
   - Set to 4px for base design
@@ -297,8 +301,7 @@ See figma for implmentation, some light notes
 - Outer container
   - Width: 100%
   - Height: Auto
-  - Padding X: 12px
-  - Padding Y: 8px
+  - Padding: 8px on all sides
   - Flexbox
 - Inner bar
   - Width: 100%;
@@ -358,15 +361,43 @@ They are not interactive, the things within are
 - Disabled
   - Opacity: 0.38
 
+### Keyboard shortcuts dialog
+
+Use the implemented [Keyboard shortcuts dialog](src/components/shortcuts-dialog/shortcuts-dialog.ts)
+as the behavior reference for the Figma backport ([#126](https://github.com/StellaSoraWiki/l2d-viewer/issues/126)).
+Use Title for the dialog title.
+
+- Open from the Keyboard shortcuts button or with Ctrl+/ or Cmd+/ while focus is in the viewer.
+- Focus Close when opened with the button and Search shortcuts when opened with the shortcut. Keep keyboard focus inside the open modal. Escape or Close dismisses it, restores focus to the opener, and clears the search for the next opening.
+- Group shortcut labels and bindings under Actions and Camera. Search matches labels and bindings. Show “No matching shortcuts” when the results are empty.
+- Keep the dialog inside the viewer in compact embeds. Allow results to scroll so users can reach overflow entries.
+
+#### Figma backport review
+
+Compare the default, filtered, and no-results states with the existing dialog.
+Include a compact embed and a row with multiple bindings to verify that long
+labels and keycaps can wrap without overlap. Check that the title and Close
+control remain accessible while scrolling in a compact embed. The
+[dialog tests](tests/e2e/shortcuts-dialog.spec.ts) cover these interactions.
+
+Pending review in #126 once the maintainer shares the backport frame or exports
+are the dialog dimensions and insets, header and search spacing, group label
+typography, and keycap, divider, and empty-state styling. Record any differences
+from the existing dialog for a design decision before implementing them.
+
 ## Page layout
+
+Use CSS Grid for the shell. Reuse the tabs and playback components across layouts
+and keep model and playback state in the viewer. Verify focus order follows
+visual order in both arrangements. See [#124](https://github.com/StellaSoraWiki/l2d-viewer/issues/124).
 
 Components in the app layout:
 
 - Action bar
   - Flexbox
-  - 12px padding x
+  - 13px inline padding
   - justify-content between
-  - start and end sections which are both flexbox and have gap 8
+  - start and end sections use flexbox with an 8px gap between actions
   - Start section:
     - Upload icon button
   - End Section:
@@ -377,7 +408,7 @@ Components in the app layout:
 - Content (tab panel content) component
 
 
-For vertical layout, it is arranged like this:
+In the small layout, the vertical Aside has zero padding and zero gap.
 
 ```
 ├── Canvas
@@ -423,7 +454,7 @@ For vertical layout, it is arranged like this:
     └── Content
 ```
 
-For horizontal layout, is arranged like this:
+In the desktop layout, the Playback Bar spans the top and the Aside sits beneath it at the top left.
 
 ```
 ├── Canvas
@@ -472,6 +503,18 @@ For horizontal layout, is arranged like this:
                   └── Label padding
                       └── Text
 ```
+
+## Edition rollout
+
+Keep the edition choice at the viewer layout boundary. Once the first working
+December layout is available, place the November 2026 / December 2026 selector
+at the bottom of the Feature Flags dialog. Open that dialog from Advanced in
+November and About in December. Default to November 2026, persist the choice
+in localStorage, and apply changes immediately while preserving the active
+model and viewer settings. Show public flags in the dialog, keep internal flags
+in code, and exclude URL overrides. Verify both editions and persistence in
+Playwright. The dialog mockup, copy, and timing for retiring the December
+release flag remain open in [#125](https://github.com/StellaSoraWiki/l2d-viewer/issues/125).
 
 ## Utility classes
 
