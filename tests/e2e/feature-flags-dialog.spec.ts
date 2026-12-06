@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { gotoViewer, loadFixture } from "./helpers";
 
+interface ViewerTestState {
+  currentModel: unknown;
+  app: unknown;
+  editionTestSnapshot?: { model: unknown; app: unknown; canvas: HTMLCanvasElement | null | undefined };
+}
+
 for (const small of [true, false]) {
   const size = small ? "small" : "desktop";
 
@@ -26,16 +32,22 @@ for (const small of [true, false]) {
     await expect(shell).not.toHaveClass("december-shell");
     await viewer.locator("summary").filter({ hasText: "Advanced" }).click();
     await viewer.locator("#displayResolutionSelect").selectOption("1.5");
-    const before = await viewer.evaluateHandle(el => {
-      const state = el as unknown as { currentModel: unknown; app: unknown };
-      return { model: state.currentModel, app: state.app, canvas: el.shadowRoot?.querySelector("canvas") };
+    await viewer.evaluate(el => {
+      const state = el as unknown as ViewerTestState;
+      state.editionTestSnapshot = {
+        model: state.currentModel,
+        app: state.app,
+        canvas: el.shadowRoot?.querySelector("canvas"),
+      };
     });
     const expectStatePreserved = async () => {
-      expect(await viewer.evaluate((el, previous) => {
-        const state = el as unknown as { currentModel: unknown; app: unknown };
+      expect(await viewer.evaluate(el => {
+        const state = el as unknown as ViewerTestState;
+        const previous = state.editionTestSnapshot;
+        if (!previous) return false;
         return state.currentModel === previous.model && state.app === previous.app &&
           el.shadowRoot?.querySelector("canvas") === previous.canvas;
-      }, before)).toBe(true);
+      })).toBe(true);
       await expect(viewer.locator("#displayResolutionSelect")).toHaveValue("1.5");
       await expect(viewport.locator("canvas")).toBeVisible();
       await expect(seek).toBeEnabled();
