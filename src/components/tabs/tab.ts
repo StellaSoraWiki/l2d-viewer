@@ -15,6 +15,7 @@ export class StellarTab extends LitElement {
   @property({ type: Boolean, reflect: true }) selected = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true, attribute: "external-panel" }) externalPanel = false;
+  private rovingTabIndex?: number;
   private readonly tabId = `stellar-tab-${++nextTabId}`;
   private readonly panelId = `${this.tabId}-panel`;
 
@@ -86,7 +87,7 @@ export class StellarTab extends LitElement {
     this.setAttribute("aria-label", this.label);
     this.setAttribute("aria-selected", String(this.selected));
     this.setAttribute("aria-disabled", String(this.disabled));
-    this.tabIndex = this.selected && !this.disabled ? 0 : -1;
+    this.tabIndex = this.disabled ? -1 : (this.rovingTabIndex ?? (this.selected ? 0 : -1));
   }
 
   override render() {
@@ -119,7 +120,8 @@ export class StellarTab extends LitElement {
     super.focus(options);
   }
 
-  setTabIndex(tabIndex: number): void {
+  setTabIndex(tabIndex: number, roving = false): void {
+    if (roving) this.rovingTabIndex = tabIndex;
     this.tabIndex = tabIndex;
   }
 

@@ -58,6 +58,27 @@ export const decemberShellStyles = css`
     border-radius: 0 12px 12px 0;
   }
 
+  .december-shell[data-collapsed] .december-panel {
+    justify-self: start;
+    block-size: auto;
+    grid-template-columns: var(--stellar-min-touch-target);
+  }
+
+  .december-shell[data-collapsed] .december-content {
+    display: none;
+  }
+
+  .december-shell[data-collapsed] :is(.december-panel, stellar-playback-bar, .december-actions) {
+    opacity: 0.37;
+    transition: opacity 1s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .december-shell[data-collapsed] :is(.december-panel, stellar-playback-bar, .december-actions) {
+      transition: none;
+    }
+  }
+
   .december-content {
     min-block-size: 0;
     overflow: auto;
@@ -161,6 +182,13 @@ export const decemberShellStyles = css`
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     border-radius: 12px 12px 0 0;
+  }
+
+  .december-shell[data-small][data-collapsed] .december-panel {
+    justify-self: stretch;
+    block-size: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
   }
 
   .december-shell[data-small] .december-content:has(> #viewer-panel-layers:not([hidden])) {

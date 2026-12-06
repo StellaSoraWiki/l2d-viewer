@@ -141,3 +141,47 @@ for (const small of [true, false]) {
     await expect(heading).toBeInViewport({ ratio: 1 });
   });
 }
+
+for (const small of [true, false]) {
+  test(`December active tab collapses and reopens at ${small ? "mobile" : "desktop"} width`, async ({ page }, testInfo) => {
+    await page.setViewportSize(small ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("l2d-viewer:edition", "december"));
+    await loadFixture(page);
+    const shell = page.getByTestId("controls");
+    const tab = shell.locator("#viewer-tab-home");
+    const panel = shell.locator("#viewer-panel-home");
+    await tab.click();
+    await expect(panel).toBeHidden();
+    await expect(tab).toHaveAttribute("aria-selected", "false");
+    await expect(tab).toHaveAttribute("tabindex", "0");
+    await expect.poll(() => shell.locator(".december-panel").evaluate(el => Number(getComputedStyle(el).opacity))).toBeCloseTo(0.37, 2);
+    if (!small) {
+      const hit = await shell.evaluate(el => {
+        const panel = el.querySelector(".december-panel")!.getBoundingClientRect();
+        return { width: panel.width, hit: (el.getRootNode() as ShadowRoot).elementFromPoint(panel.right + 30, panel.top + 30)?.className };
+      });
+      expect(hit.width).toBeLessThan(100);
+      expect(hit.hit).not.toBe("december-panel");
+    }
+    await page.screenshot({ path: testInfo.outputPath(`collapsed-${small ? "mobile" : "desktop"}.png`) });
+    await tab.press("Enter");
+    await expect(panel).toBeVisible();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(shell.locator(".december-panel")).toHaveCSS("opacity", "1");
+    await tab.press(" ");
+    await expect(panel).toBeHidden();
+    await tab.press(small ? "ArrowRight" : "ArrowDown");
+    await expect(shell.locator("#viewer-tab-viewport")).toHaveAttribute("aria-selected", "true");
+    await expect(shell.locator("#viewer-panel-viewport")).toBeVisible();
+  });
+}
+
+test("December collapse respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("l2d-viewer:edition", "december"));
+  await loadFixture(page);
+  const shell = page.getByTestId("controls");
+  await shell.locator("#viewer-tab-home").click();
+  await expect(shell.locator(".december-panel")).toHaveCSS("opacity", "0.37");
+  await expect(shell.locator(".december-panel")).toHaveCSS("transition-duration", "0s");
+});

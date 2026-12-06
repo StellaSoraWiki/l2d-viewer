@@ -8,8 +8,8 @@ export type ViewerTab = "home" | "viewport" | "layers" | "about";
 
 interface DecemberShell {
   small: boolean;
-  selected: ViewerTab;
-  select: (tab: ViewerTab) => void;
+  selected: ViewerTab | "";
+  select: (tab: ViewerTab | "") => void;
   playback: TemplateResult;
   actions: TemplateResult;
   panels: Record<ViewerTab, TemplateResult>;
@@ -25,9 +25,9 @@ export function renderDecemberShell({ small, selected, select, playback, actions
 
   const panel = html`
     <div class="december-panel" part="panel">
-      <stellar-tabs .orientation=${small ? "horizontal" : "vertical"} activation="automatic"
+      <stellar-tabs .orientation=${small ? "horizontal" : "vertical"} activation="automatic" collapsible
         .selectedValue=${selected}
-        @change=${(event: CustomEvent<{ value: ViewerTab }>) => select(event.detail.value)}>
+        @change=${(event: CustomEvent<{ value: ViewerTab | "" }>) => select(event.detail.value)}>
         ${tabs.map(({ value, label, icon }) => html`
           <stellar-tab id="viewer-tab-${value}" .value=${value} .label=${label}
             external-panel aria-controls="viewer-panel-${value}" title=${label}>
@@ -52,7 +52,7 @@ export function renderDecemberShell({ small, selected, select, playback, actions
     : ["playback", "panel", "actions"] as const;
 
   return html`
-    <aside class="december-shell" ?data-small=${small} part="controls" data-testid="controls">
+    <aside class="december-shell" ?data-small=${small} ?data-collapsed=${!selected} part="controls" data-testid="controls">
       ${repeat(order, (region) => region, (region) => regions[region])}
     </aside>
   `;

@@ -242,7 +242,7 @@ export class Live2DViewer extends LitElement {
   @state() private decemberUI = getFeatureFlag("december-ui");
   private decemberAtDialogOpen = false;
   @state() private decemberSmall = false;
-  @state() private viewerTab: ViewerTab = "home";
+  @state() private viewerTab: ViewerTab | "" = "home";
   private readonly layoutResizeObserver = new ResizeObserver(() => { this.decemberSmall = this.isSmallScreen(); });
 
   override connectedCallback(): void {
@@ -282,7 +282,15 @@ export class Live2DViewer extends LitElement {
 
   override updated(changedProperties: Map<string, unknown>): void {
     this.lang = getLocale();
-    if (changedProperties.has("decemberUI")) this.updatePlaybackBar(this.playbackSnapshot);
+    if (changedProperties.has("decemberUI")) {
+      this.updatePlaybackBar(this.playbackSnapshot);
+      if (this.rootResizeObserver) {
+        this.rootResizeObserver.disconnect();
+        this.rootResizeObserver.observe(this);
+        const controls = this.renderRoot.querySelector("aside");
+        if (controls) this.rootResizeObserver.observe(controls);
+      }
+    }
     if (["panX", "panY", "scale", "exportResolution", "customWidth", "customHeight"]
       .some(property => changedProperties.has(property))) {
       this.updateView();

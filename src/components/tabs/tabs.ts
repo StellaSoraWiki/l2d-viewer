@@ -11,6 +11,8 @@ export class StellarTabs extends LitElement {
   @property({ type: String, reflect: true }) orientation: TabsOrientation = "horizontal";
   @property({ type: String }) activation: TabsActivation = "manual";
   @property({ type: Boolean }) manual = false;
+  @property({ type: Boolean, attribute: "collapsible" }) collapsible = false;
+  private focusIndex = 0;
   @property({ type: Number, attribute: "selected-index" }) selectedIndex = 0;
   @property({ type: String, attribute: "selected-value" }) selectedValue = "";
   @query("slot") private tabSlot!: HTMLSlotElement;
@@ -89,6 +91,15 @@ export class StellarTabs extends LitElement {
       .filter((element): element is StellarTab => element instanceof StellarTab);
     if (!this.tabs.length) return;
 
+    if (this.collapsible && !this.selectedValue) {
+      this.tabs.forEach((tab, tabIndex) => {
+        tab.selected = false;
+        tab.setTabIndex(tabIndex === this.focusIndex && !tab.disabled ? 0 : -1, true);
+        tab.setPosition(tabIndex + 1, this.tabs.length);
+      });
+      return;
+    }
+
     let index = this.selectedValue
       ? this.tabs.findIndex((tab) => tab.value === this.selectedValue)
       : this.selectedIndex;
@@ -98,21 +109,34 @@ export class StellarTabs extends LitElement {
     }
     this.selectedIndex = index;
     this.selectedValue = this.tabs[index].value;
+    if (this.collapsible) this.focusIndex = index;
     this.tabs.forEach((tab, tabIndex) => {
       tab.selected = tabIndex === index;
+      if (this.collapsible) tab.setTabIndex(tabIndex === this.focusIndex && !tab.disabled ? 0 : -1, true);
       tab.setPosition(tabIndex + 1, this.tabs.length);
     });
   }
 
-  private activate(index: number, moveFocus = false): void {
+  private activate(index: number, moveFocus = false, toggle = false): void {
     const tab = this.tabs[index];
     if (!tab || tab.disabled) return;
-    const changed = this.selectedIndex !== index;
+    this.focusIndex = index;
+    if (this.collapsible && toggle && this.selectedValue === tab.value) {
+      this.selectedValue = "";
+      this.tabs.forEach((item, itemIndex) => {
+        item.selected = false;
+        item.setTabIndex(itemIndex === index ? 0 : -1, this.collapsible);
+      });
+      if (moveFocus) tab.focus();
+      this.dispatchEvent(new CustomEvent("change", { bubbles: true, composed: true, detail: { tab, index: -1, value: "" } }));
+      return;
+    }
+    const changed = this.collapsible ? this.selectedValue !== tab.value : this.selectedIndex !== index;
     this.selectedIndex = index;
     this.selectedValue = tab.value;
     this.tabs.forEach((item, itemIndex) => {
       item.selected = itemIndex === index;
-      item.setTabIndex(itemIndex === index ? 0 : -1);
+      item.setTabIndex(itemIndex === index ? 0 : -1, this.collapsible);
     });
     if (moveFocus) tab.focus();
     if (changed) {
@@ -129,12 +153,12 @@ export class StellarTabs extends LitElement {
   private handleActivation = (event: Event): void => {
     const tab = (event as CustomEvent<{ tab: StellarTab }>).detail.tab;
     const index = this.tabs.indexOf(tab);
-    if (index >= 0) this.activate(index, true);
+    if (index >= 0) this.activate(index, true, true);
   };
 
   private handleTabClick = (event: MouseEvent): void => {
     const tab = this.tabs.find((item) => event.composedPath().includes(item));
-    if (tab) this.activate(this.tabs.indexOf(tab), true);
+    if (tab && !this.collapsible) this.activate(this.tabs.indexOf(tab), true);
   };
 
   private handleKeydown = (event: KeyboardEvent): void => {
@@ -152,14 +176,16 @@ export class StellarTabs extends LitElement {
     } else if (event.key === "End") {
       nextIndex = this.nextEnabled(this.tabs.length, -1);
     } else if (event.key === "Enter" || event.key === " ") {
-      if (this.activation === "manual" || this.manual) {
+      if (this.collapsible || this.activation === "manual" || this.manual) {
         event.preventDefault();
-        this.activate(index);
+        this.activate(index, false, this.collapsible);
       }
       return;
     }
     if (nextIndex === undefined) return;
     event.preventDefault();
+    this.focusIndex = nextIndex;
+    if (this.collapsible) this.tabs.forEach((item, itemIndex) => item.setTabIndex(itemIndex === nextIndex ? 0 : -1, true));
     this.tabs[nextIndex].focus();
     if (this.activation === "automatic" && !this.manual) this.activate(nextIndex);
   };
