@@ -75,19 +75,23 @@ for (const small of [true, false]) {
         const style = getComputedStyle(el);
         return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
       })).toEqual([small ? "0px" : "28px", "24px", "34px", "20px"]);
-      const playBounds = (await playback.boundingBox())!;
-      expect(playBounds.x).toBe(20);
-      expect(playBounds.x + playBounds.width).toBe((small ? 390 : 1280) - 24);
+      const bounds = (target: typeof playback) => target.evaluate((el) => {
+        const { top, right, bottom, left } = el.getBoundingClientRect();
+        return { top, right, bottom, left };
+      });
+      const playBounds = await bounds(playback);
+      expect(playBounds.left).toBe(20);
+      expect(playBounds.right).toBe((small ? 390 : 1280) - 24);
       if (small) {
-        const importBounds = (await importButton.boundingBox())!;
-        expect(importBounds.x).toBe(33);
-        const panelBounds = (await shell.locator(".december-content").boundingBox())!;
-        expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(844 - 34);
+        const importBounds = await bounds(importButton);
+        expect(importBounds.left).toBe(33);
+        const panelBounds = await bounds(shell.locator(".december-content"));
+        expect(panelBounds.bottom).toBeLessThanOrEqual(844 - 34);
       } else {
-        expect(playBounds.y).toBe(28);
-        const fullscreen = (await page.getByRole("button", { name: "Toggle fullscreen" }).boundingBox())!;
-        expect(fullscreen.x + fullscreen.width).toBe(1280 - 24);
-        expect(fullscreen.y + fullscreen.height).toBe(800 - 34);
+        expect(playBounds.top).toBe(28);
+        const fullscreen = await bounds(page.getByRole("button", { name: "Toggle fullscreen" }));
+        expect(fullscreen.right).toBe(1280 - 24);
+        expect(fullscreen.bottom).toBe(800 - 34);
       }
       await testInfo.attach("simulated safe area", { body: await page.screenshot(), contentType: "image/png" });
     }
