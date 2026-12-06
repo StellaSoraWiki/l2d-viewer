@@ -64,15 +64,15 @@ export class StellarPlaybackBar extends LitElement {
 
       .playback-bar {
         inline-size: 100%;
-        padding: 8px 0;
+        padding: 8px var(--playback-inline-padding, 0px);
       }
 
       .controls {
         display: flex;
         align-items: center;
         inline-size: 100%;
-        gap: min(10px, 2%);
-        padding-inline: 4px;
+        gap: var(--playback-control-gap, min(10px, 2%));
+        padding-inline: var(--playback-controls-padding, 4px);
         border-radius: var(--stellar-radius-full);
         background: var(--stellar-base);
       }

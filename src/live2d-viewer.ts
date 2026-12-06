@@ -19,7 +19,10 @@ import { LayerFinder } from "./viewport/layer-finder.js";
 import type { FinderChoices } from "./viewport/layer-finder.js";
 import { LayersController } from "./model/layers-controller.js";
 import type { ModelLayer } from "./model/layers-controller.js";
-import { live2DViewerStyles } from "./styles/live2d-viewer-styles.js";
+import { getFeatureFlag } from "./feature-flags.js";
+import { renderDecemberShell, type ViewerTab } from "./layout/december-shell.js";
+import { decemberShellStyles } from "./layout/december-shell-styles.js";
+import { SMALL_SCREEN_WIDTH, live2DViewerStyles } from "./styles/live2d-viewer-styles.js";
 import { modernNormalizeStyles } from "./styles/modern-normalize-styles.js";
 
 import "./components/icon-button/icon-button.js";
@@ -229,10 +232,21 @@ export class Live2DViewer extends LitElement {
     delegatesFocus: true,
   };
 
-  static override styles = [modernNormalizeStyles, live2DViewerStyles];
+  static override styles = [modernNormalizeStyles, live2DViewerStyles, decemberShellStyles];
+
+  private readonly decemberUI = getFeatureFlag("december-ui");
+  @state() private decemberSmall = false;
+  @state() private viewerTab: ViewerTab = "home";
+  private readonly layoutResizeObserver = this.decemberUI
+    ? new ResizeObserver(() => { this.decemberSmall = this.isSmallScreen(); })
+    : undefined;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.layoutResizeObserver) {
+      this.decemberSmall = this.isSmallScreen();
+      this.layoutResizeObserver.observe(this);
+    }
     if (!this.abortController.signal.aborted) return;
     this.abortController = new AbortController();
     const { signal } = this.abortController;
@@ -285,6 +299,7 @@ export class Live2DViewer extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.layoutResizeObserver?.disconnect();
     this.resetLayerFinder();
     this.viewportPressedKeys.clear();
     this.stopKeyLoop();
@@ -596,7 +611,7 @@ export class Live2DViewer extends LitElement {
     this.finderRow = id;
     if (!id) return;
     const panel = this.renderRoot.querySelector("stellar-layers-panel");
-    const controls = this.renderRoot.querySelector("aside");
+    const controls = this.renderRoot.querySelector(this.decemberUI ? ".december-content" : "aside");
     if (!panel || !controls) return;
     const visible = controls.getBoundingClientRect();
     const section = panel.getBoundingClientRect();
@@ -760,7 +775,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private isSmallScreen(): boolean {
-    return this.clientWidth < 768;
+    return this.clientWidth < SMALL_SCREEN_WIDTH;
   }
 
   private getVisibleViewportSize(): ExportDimensions {
@@ -1493,57 +1508,9 @@ export class Live2DViewer extends LitElement {
     const expressionsLabel = msg('Expression', { desc: 'Live2D Cubism name, leave as is or use its vocabulary' });
     const loadSignal = this.modelLoad.signal;
     const loading = loadSignal !== null;
-    return html`
-      <section id="viewport" part="viewport" data-testid="viewport" ?data-finding-layer=${this.findingLayer} ?inert=${loading} autofocus tabindex="0">
-        <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
-      </section>
-
-      ${loadSignal ? keyed(loadSignal, html`
-        <div class="model-load-overlay">
-          <div class="model-load-center">
-            <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
-          </div>
-        </div>
-      `) : ""}
-
-      ${this.isDragging
-        ? html`
-              <div class="drop-overlay" part="drop-overlay"><span part="drop-overlay-label">${msg('Drop ZIP file', { desc: 'Text overlaid when file is being dragged over viewport' })}</span></div>
-            `
-        : ""
-      }
-
-      <div class="small-screen-actions-container" part="small-screen-actions-container">
-        <div class="small-screen-actions" part="small-screen-actions">
-          <stellar-icon-button
-            variant="primary"
-            aria-label=${msg('Import')} title=${msg('Import')}
-            part="button import-button"
-            data-testid="import-action"
-            ?hidden=${this.disableImportFile}
-            @click=${this.openImportFile}
-          >
-            ${unsafeHTML(Upload)}
-          </stellar-icon-button>
-        </div>
-        <div class="small-screen-actions" part="small-screen-actions">
-          <stellar-icon-button variant="base" class="elevation-1" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
-            ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)
-      }
-          </stellar-icon-button>
-          <stellar-icon-button variant="base" aria-label=${msg('Screenshot')} title=${msg('Screenshot')} class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${this.currentModel === null} ?disabled=${loading}>
-            ${unsafeHTML(ScanSquare)}
-          </stellar-icon-button>
-          <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${this.currentModel === null} ?disabled=${loading && !this.isRecording}>
-            ${unsafeHTML(Video)}
-            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} ${renderShortcutHint("record", "kbd")}
-          </stellar-button>
-        </div>
-      </div>
-
-      <aside class="elevation-3" part="controls" data-testid="controls">
-        <section class="panel" part="panel" ?inert=${loading}>
+    const playback = html`
           <stellar-playback-bar
+            ?inert=${this.decemberUI && loading}
             .loop=${this.playbackLoop}
             @play=${() => this.playbackController?.play()}
             @pause=${() => this.playbackController?.pause()}
@@ -1552,6 +1519,8 @@ export class Live2DViewer extends LitElement {
             @scrub-end=${() => this.playbackController?.endScrub()}
             @loop-change=${(event: PlaybackLoopChangeEvent) => { this.playbackLoop = event.detail.loop; }}
           ></stellar-playback-bar>
+    `;
+    const motionControls = html`
           <div class="stack" part="stack" data-testid="motion-group-collection">
             <span class="section-label" part="section-label">${motionGroupsLabel}</span>
             ${this.renderTileGrid(
@@ -1600,9 +1569,8 @@ export class Live2DViewer extends LitElement {
         (x) => x.value
       )}
           </div>
-        </section>
-
-        <section class="panel" part="panel">
+    `;
+    const exportActions = html`
           <div class="grid-underflow grid-2 small-screen-hidden" part="export-actions">
             <stellar-button
               class="grid-span"
@@ -1622,6 +1590,10 @@ export class Live2DViewer extends LitElement {
               ${this.isRecording ? msg('Stop recording') : msg('Start recording')}${renderShortcutHint("record", "kbd")}
             </stellar-button>
           </div>
+    `;
+    const viewportControls = html`
+        <section class="panel" part="panel">
+          ${this.decemberUI ? null : exportActions}
           <div class="stack" part="stack">
             <span class="section-label" part="section-label" id="backgroundLabel">${msg('Background')}</span>
             <stellar-button-group
@@ -1747,8 +1719,6 @@ export class Live2DViewer extends LitElement {
 </div>
 </section>
 
-</section>
-
 <details class="panel" part="panel advanced-panel" ?inert=${loading}>
   <summary part="advanced-summary">${msg('Advanced')}</summary>
   <div class="cluster cluster--spread" part="cluster">
@@ -1808,7 +1778,8 @@ export class Live2DViewer extends LitElement {
   </div>
 </details>
 
-${this.layersController && this.layers.length > 0 ? keyed(this.layersController, html`
+    `;
+    const layers = html`${this.layersController && this.layers.length > 0 ? keyed(this.layersController, html`
   <stellar-layers-panel
     class="panel"
     part="panel layers-panel"
@@ -1835,7 +1806,8 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
   </stellar-layers-panel>
 `) : null}
 
-<stellar-button part="button shortcuts-button" @click=${this.openShortcutsDialog}>
+    `;
+    const about = html`<stellar-button part="button shortcuts-button" @click=${this.openShortcutsDialog}>
   ${msg("Keyboard shortcuts")}
 </stellar-button>
 
@@ -1844,7 +1816,86 @@ ${this.layersController && this.layers.length > 0 ? keyed(this.layersController,
   <span part="credits-text">${msg(html`Based on <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">lihaohong6/StellaSoraBot Live2D viewer</a>`, { id: "credits-based-on" })}</span>
   <span part="credits-text"><a part="link" target="_blank" href="https://github.com/ParasailNumerous/l2d-viewer">${msg("Source code")}</a></span>
 </div>
-</aside>
+    `;
+    const compactActions = html`
+      <div class=${this.decemberUI ? "december-actions" : "small-screen-actions-container"}
+        part="small-screen-actions-container">
+        <div class=${this.decemberUI ? "" : "small-screen-actions"} part="small-screen-actions">
+          <stellar-icon-button
+            variant="primary"
+            aria-label=${msg('Import')} title=${msg('Import')}
+            part="button import-button"
+            data-testid="import-action"
+            ?hidden=${this.disableImportFile}
+            @click=${this.openImportFile}
+          >
+            ${unsafeHTML(Upload)}
+          </stellar-icon-button>
+        </div>
+        <div class=${this.decemberUI ? "" : "small-screen-actions"} part="small-screen-actions">
+          ${!this.decemberUI || this.decemberSmall ? html`
+          <stellar-icon-button variant="base" class="elevation-1" part="button icon-button" data-testid="fullscreen-action" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+            ${unsafeHTML(this.isFullscreen ? Minimize : Maximize)}
+          </stellar-icon-button>
+          ` : null}
+          <stellar-icon-button variant="base" aria-label=${msg('Screenshot')} title=${msg('Screenshot')} class="elevation-1" part="button" data-testid="screenshot-action" @click=${this.captureScreenshot} ?hidden=${!this.decemberUI && this.currentModel === null}
+            ?disabled=${loading || this.currentModel === null}>
+            ${unsafeHTML(ScanSquare)}
+          </stellar-icon-button>
+          <stellar-button variant="base" class="elevation-1" part="button record-button" data-testid="record-action" @click=${this.toggleRecording} ?hidden=${!this.decemberUI && this.currentModel === null}
+            ?disabled=${!this.isRecording && (loading || this.currentModel === null)}>
+            ${unsafeHTML(Video)}
+            ${this.isRecording ? msg('Stop', { desc: 'Small screen: stop recording action' }) : msg('Record', { desc: 'Small screen: start recording action' })} ${renderShortcutHint("record", "kbd")}
+          </stellar-button>
+        </div>
+      </div>
+
+    `;
+
+    return html`
+      <section id="viewport" part="viewport" data-testid="viewport" ?data-finding-layer=${this.findingLayer} ?inert=${loading} autofocus tabindex="0">
+        <div class="framing-overlay" aria-hidden="true" hidden><div></div></div>
+      </section>
+
+      ${loadSignal ? keyed(loadSignal, html`
+        <div class="model-load-overlay">
+          <div class="model-load-center">
+            <progress class="model-load-ring" aria-label=${msg('Loading model')}></progress>
+          </div>
+        </div>
+      `) : ""}
+
+      ${this.isDragging
+        ? html`
+              <div class="drop-overlay" part="drop-overlay"><span part="drop-overlay-label">${msg('Drop ZIP file', { desc: 'Text overlaid when file is being dragged over viewport' })}</span></div>
+            `
+        : ""
+      }
+
+      ${this.decemberUI ? renderDecemberShell({
+        small: this.decemberSmall,
+        selected: this.viewerTab,
+        select: (tab) => { this.viewerTab = tab; },
+        playback,
+        actions: compactActions,
+        panels: {
+          home: html`<section class="panel" part="panel" ?inert=${loading}>${motionControls}</section>`,
+          viewport: viewportControls,
+          layers,
+          about,
+        },
+      }) : html`
+      ${compactActions}
+      <aside class="elevation-3" part="controls" data-testid="controls">
+        <section class="panel" part="panel" ?inert=${loading}>
+          ${playback}
+          ${motionControls}
+        </section>
+        ${viewportControls}
+        ${layers}
+        ${about}
+      </aside>
+      `}
 
 ${this.finderChoices ? html`
   <stellar-layer-finder-menu
@@ -1883,10 +1934,10 @@ ${this.finderChoices ? html`
 
       <span class="elevation-3" id="status" part="status" role="status" data-testid="status">${loading ? "" : this.statusMsg}</span>
 
-      <stellar-button variant="base" data-testid="fullscreen-action" class="elevation-1 fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
+      ${this.decemberUI && this.decemberSmall ? null : html`<stellar-button variant="base" data-testid="fullscreen-action" class="elevation-1 fullscreen-action small-screen-hidden" aria-label=${msg('Toggle fullscreen', { desc: 'Icon button label' })} title=${msg('Toggle fullscreen', { desc: 'Icon button label' })} @click=${this.toggleFullscreen}>
         ${this.isFullscreen ? unsafeHTML(Minimize) : unsafeHTML(Maximize)}
         ${renderShortcutHint("fullscreen")}
-      </stellar-button>
+      </stellar-button>`}
     `;
   }
 }
