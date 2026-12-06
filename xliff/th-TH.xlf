@@ -365,6 +365,34 @@
   <source>Cancel</source>
   <target>ยกเลิก</target>
 </trans-unit>
+<trans-unit id="camera-export-view">
+  <source>View</source>
+  <target>พื้นที่แสดงผล</target>
+</trans-unit>
+<trans-unit id="camera-background-color">
+  <source>Background color</source>
+  <target>สีพื้นหลัง</target>
+</trans-unit>
+<trans-unit id="camera-pointer-tracking">
+  <source>Pointer / finger tracking</source>
+  <target>ติดตามตัวชี้ / นิ้ว</target>
+</trans-unit>
+<trans-unit id="camera-pan-viewport">
+  <source>Enable panning</source>
+  <target>เปิดใช้การแพน</target>
+</trans-unit>
+<trans-unit id="camera-preview-resolution">
+  <source>Preview resolution</source>
+  <target>ความละเอียดตัวอย่าง</target>
+</trans-unit>
+<trans-unit id="camera-enabled">
+  <source>Enabled</source>
+  <target>เปิดใช้</target>
+</trans-unit>
+<trans-unit id="camera-disabled">
+  <source>Disabled</source>
+  <target>ปิดใช้</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

@@ -365,6 +365,34 @@
   <source>Cancel</source>
   <target>キャンセル</target>
 </trans-unit>
+<trans-unit id="camera-export-view">
+  <source>View</source>
+  <target>表示領域</target>
+</trans-unit>
+<trans-unit id="camera-background-color">
+  <source>Background color</source>
+  <target>背景色</target>
+</trans-unit>
+<trans-unit id="camera-pointer-tracking">
+  <source>Pointer / finger tracking</source>
+  <target>ポインター／指のトラッキング</target>
+</trans-unit>
+<trans-unit id="camera-pan-viewport">
+  <source>Enable panning</source>
+  <target>パンを有効にする</target>
+</trans-unit>
+<trans-unit id="camera-preview-resolution">
+  <source>Preview resolution</source>
+  <target>プレビュー解像度</target>
+</trans-unit>
+<trans-unit id="camera-enabled">
+  <source>Enabled</source>
+  <target>有効</target>
+</trans-unit>
+<trans-unit id="camera-disabled">
+  <source>Disabled</source>
+  <target>無効</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

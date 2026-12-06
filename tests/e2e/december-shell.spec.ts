@@ -47,9 +47,9 @@ for (const small of [true, false]) {
 
     await tab.focus();
     await page.keyboard.press(small ? "ArrowRight" : "ArrowDown");
-    await expect(shell.getByRole("tab", { name: "Viewport" })).toBeFocused();
+    await expect(shell.locator("#viewer-tab-viewport")).toBeFocused();
     await expect(panel).toBeHidden();
-    await expect(shell.getByRole("tabpanel", { name: "Viewport" })).toBeVisible();
+    await expect(shell.locator("#viewer-panel-viewport")).toBeVisible();
     await page.keyboard.press(small ? "ArrowLeft" : "ArrowUp");
     await expect(tab).toBeFocused();
 
@@ -102,13 +102,13 @@ for (const small of [true, false]) {
     const home = shell.getByRole("tabpanel", { name: "Home" });
     const size = small ? "small" : "desktop";
     const homeScreenshot = testInfo.outputPath(`december-home-${size}.png`);
-    await expectHeadingStyle(home.getByText("Motion Group", { exact: true }));
+    await expectHeadingStyle(home.getByTestId("motion-group-collection").locator('[part="section-label"]'));
     await page.screenshot({ path: homeScreenshot });
     await testInfo.attach("December Home", { path: homeScreenshot, contentType: "image/png" });
 
-    await shell.getByRole("tab", { name: "Viewport" }).click();
-    const viewport = shell.getByRole("tabpanel", { name: "Viewport" });
-    await expectHeadingStyle(viewport.getByText("Background", { exact: true }));
+    await shell.locator("#viewer-tab-viewport").click();
+    const viewport = shell.locator("#viewer-panel-viewport");
+    await expectHeadingStyle(viewport.locator("#backgroundLabel"));
 
     await shell.getByRole("tab", { name: "Layers" }).click();
     const layers = shell.getByRole("tabpanel", { name: "Layers" });

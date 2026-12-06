@@ -405,6 +405,34 @@
   <source>Keyboard shortcuts</source>
   <target>键盘快捷键</target>
 </trans-unit>
+<trans-unit id="camera-export-view">
+  <source>View</source>
+  <target>视口</target>
+</trans-unit>
+<trans-unit id="camera-background-color">
+  <source>Background color</source>
+  <target>背景颜色</target>
+</trans-unit>
+<trans-unit id="camera-pointer-tracking">
+  <source>Pointer / finger tracking</source>
+  <target>指针 / 手指跟踪</target>
+</trans-unit>
+<trans-unit id="camera-pan-viewport">
+  <source>Enable panning</source>
+  <target>启用平移</target>
+</trans-unit>
+<trans-unit id="camera-preview-resolution">
+  <source>Preview resolution</source>
+  <target>预览分辨率</target>
+</trans-unit>
+<trans-unit id="camera-enabled">
+  <source>Enabled</source>
+  <target>已启用</target>
+</trans-unit>
+<trans-unit id="camera-disabled">
+  <source>Disabled</source>
+  <target>已停用</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

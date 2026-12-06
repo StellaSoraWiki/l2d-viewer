@@ -365,6 +365,34 @@
   <source>Cancel</source>
   <target>취소</target>
 </trans-unit>
+<trans-unit id="camera-export-view">
+  <source>View</source>
+  <target>보기 영역</target>
+</trans-unit>
+<trans-unit id="camera-background-color">
+  <source>Background color</source>
+  <target>배경색</target>
+</trans-unit>
+<trans-unit id="camera-pointer-tracking">
+  <source>Pointer / finger tracking</source>
+  <target>포인터/손가락 추적</target>
+</trans-unit>
+<trans-unit id="camera-pan-viewport">
+  <source>Enable panning</source>
+  <target>패닝 사용</target>
+</trans-unit>
+<trans-unit id="camera-preview-resolution">
+  <source>Preview resolution</source>
+  <target>미리보기 해상도</target>
+</trans-unit>
+<trans-unit id="camera-enabled">
+  <source>Enabled</source>
+  <target>사용</target>
+</trans-unit>
+<trans-unit id="camera-disabled">
+  <source>Disabled</source>
+  <target>사용 안 함</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

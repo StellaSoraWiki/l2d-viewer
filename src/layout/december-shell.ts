@@ -18,7 +18,7 @@ interface DecemberShell {
 export function renderDecemberShell({ small, selected, select, playback, actions, panels }: DecemberShell) {
   const tabs = [
     { value: "home", label: msg("Home"), icon: House },
-    { value: "viewport", label: msg("Viewport", { desc: "Viewer settings tab" }), icon: Camera },
+    { value: "viewport", label: msg("Camera"), icon: Camera },
     { value: "layers", label: msg("Layers"), icon: Layers },
     { value: "about", label: msg("About"), icon: Info },
   ] as const;

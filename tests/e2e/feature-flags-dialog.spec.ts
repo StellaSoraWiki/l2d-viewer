@@ -51,7 +51,7 @@ for (const small of [true, false]) {
         return state.currentModel === previous.model && state.app === previous.app &&
           el.shadowRoot?.querySelector("canvas") === previous.canvas;
       })).toBe(true);
-      await expect(viewer.locator("#displayResolutionSelect")).toHaveValue("1.5");
+      await expect(viewer).toHaveJSProperty("resolution", "1.5");
       await expect(viewport.locator("canvas")).toBeVisible();
       await expect(seek).toBeEnabled();
       await expect(seek).toHaveValue(pausedTime);

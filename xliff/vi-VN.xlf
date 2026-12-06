@@ -365,6 +365,34 @@
   <source>Cancel</source>
   <target>Hủy</target>
 </trans-unit>
+<trans-unit id="camera-export-view">
+  <source>View</source>
+  <target>Vùng hiển thị</target>
+</trans-unit>
+<trans-unit id="camera-background-color">
+  <source>Background color</source>
+  <target>Màu nền</target>
+</trans-unit>
+<trans-unit id="camera-pointer-tracking">
+  <source>Pointer / finger tracking</source>
+  <target>Theo dõi con trỏ / ngón tay</target>
+</trans-unit>
+<trans-unit id="camera-pan-viewport">
+  <source>Enable panning</source>
+  <target>Bật tính năng di chuyển</target>
+</trans-unit>
+<trans-unit id="camera-preview-resolution">
+  <source>Preview resolution</source>
+  <target>Độ phân giải xem trước</target>
+</trans-unit>
+<trans-unit id="camera-enabled">
+  <source>Enabled</source>
+  <target>Bật</target>
+</trans-unit>
+<trans-unit id="camera-disabled">
+  <source>Disabled</source>
+  <target>Tắt</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

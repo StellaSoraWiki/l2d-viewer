@@ -10,6 +10,13 @@
 
     export const templates = {
       'background-custom': `Custom`,
+'camera-background-color': `Kulay ng background`,
+'camera-disabled': `Naka-disable`,
+'camera-enabled': `Naka-enable`,
+'camera-export-view': `Viewport`,
+'camera-pan-viewport': `I-enable ang pag-pan`,
+'camera-pointer-tracking': `Pagsubaybay sa pointer / daliri`,
+'camera-preview-resolution': `Resolution ng preview`,
 'credits-based-on': html`Batay sa <a part="link" target="_blank" href="https://github.com/lihaohong6/StellaSoraBot/blob/7f0064dc5a6f2cee75d03b594fcc239f3873df53/tools/live2d_viewer.html">Live2D viewer ng lihaohong6/StellaSoraBot</a>`,
 'layer-opacity': str`Opacity ng ${0} (%)`,
 'layer-visibility': str`Ipakita ang ${0}`,
