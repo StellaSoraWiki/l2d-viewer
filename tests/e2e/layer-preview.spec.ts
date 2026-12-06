@@ -70,6 +70,8 @@ test("previews one layer by hover or keyboard and excludes it from captures", as
 
   await toggle.press("Space");
   await toggle.press("Tab");
+  await expect(panel.getByRole("button", { name: "Find layer in viewport" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(rows.first()).toHaveAttribute("data-previewed", "");
   await rows.nth(1).hover();
   await expect(highlighted).toHaveCount(1);
@@ -259,4 +261,78 @@ test("sweeps directly across layer names and preserves scrolling when preview is
   await expect(secondEye).toHaveAttribute("aria-pressed", "true");
   await expect(opacity).toHaveValue("100");
   await expect(highlighted).toHaveCount(0);
+});
+
+test("limits motion to scrolled-in rows and keeps offscreen controls reachable", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "Uses sequential keyboard navigation");
+  await loadFixture(page);
+  const viewer = page.getByTestId("viewer");
+  await viewer.evaluate(el => {
+    const panel = document.createElement("stellar-layers-panel");
+    panel.id = "long-layer-list";
+    panel.style.setProperty("--layers-max-height", "170px");
+    panel.layers = Array.from({ length: 150 }, (_, index) => ({
+      id: String(index), name: `Layer ${index}`, opacity: 1, visible: true,
+    }));
+    el.shadowRoot!.append(panel);
+  });
+  const panel = viewer.locator("#long-layer-list");
+  const result = await panel.evaluate(async (el: StellarLayersPanel) => {
+    await el.updateComplete;
+    const list = el.shadowRoot!.querySelector("stellar-list")!;
+    const rows = Array.from(list.querySelectorAll("stellar-list-item"));
+    const visible = () => {
+      const top = list.getBoundingClientRect().top + list.clientTop;
+      const bottom = top + list.clientHeight;
+      return rows.filter(row => {
+        const rect = row.getBoundingClientRect();
+        return rect.bottom > top && rect.top < bottom;
+      });
+    };
+
+    // Scroll and toggle in the same turn, before the scroll event is delivered.
+    list.scrollTop = 10;
+    const before = visible();
+    el.previewEnabled = true;
+    await el.updateComplete;
+    const animated = rows.filter(row => row.getAnimations().length);
+    const partialRowAnimated = animated.includes(rows[0]);
+
+    el.highlightedLayer = "120";
+    el.centerLayer("120");
+    await el.updateComplete;
+    const target = rows[120];
+    const targetBounds = target.getBoundingClientRect();
+    const listBounds = list.getBoundingClientRect();
+    return {
+      partialRowAnimated,
+      animatedCount: animated.length,
+      onlyVisibleAnimated: animated.every(row => before.includes(row)),
+      centered: Math.abs(targetBounds.top + targetBounds.height / 2 - listBounds.top - list.clientHeight / 2) < 1,
+      previewLabel: target.querySelector("button")?.textContent,
+      highlightApplied: target.hasAttribute("data-finder-highlight"),
+      staleMotion: rows.some(row => row.getAnimations().length),
+    };
+  });
+  expect(result).toMatchObject({
+    partialRowAnimated: true,
+    onlyVisibleAnimated: true,
+    centered: true,
+    previewLabel: "Layer 120",
+    highlightApplied: true,
+    staleMotion: false,
+  });
+  expect(result.animatedCount).toBeGreaterThan(1);
+
+  const nextRow = panel.locator('[data-layer-id="121"]');
+  const previousVisibility = panel.getByRole("button", { name: "Visibility for Layer 120", exact: true });
+  await previousVisibility.focus();
+  const startsOutsideScroller = await nextRow.evaluate(row => {
+    const list = row.parentElement!;
+    list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().bottom;
+    return row.getBoundingClientRect().top >= list.getBoundingClientRect().top + list.clientHeight;
+  });
+  expect(startsOutsideScroller).toBe(true);
+  await page.keyboard.press("Tab");
+  await expect(nextRow.getByRole("button", { name: "Layer 121", exact: true })).toBeFocused();
 });

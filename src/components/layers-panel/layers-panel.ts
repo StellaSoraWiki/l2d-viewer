@@ -1,4 +1,3 @@
-import { animate, AnimateController } from "@lit-labs/motion";
 import { localized, msg, str } from "@lit/localize";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
@@ -31,13 +30,9 @@ export class StellarLayersPanel extends LitElement {
   @query("stellar-list") private list!: HTMLElement;
 
   private readonly sweep = new LayerSweep();
-  private readonly rowMotion = new AnimateController(this, {
-    defaultOptions: {
-      properties: ["top", "height"],
-      // Material 3 Expressive Fast Spatial web curve.
-      keyframeOptions: { duration: 350, easing: "cubic-bezier(0.42, 1.67, 0.21, 0.90)" },
-    },
-  });
+  private readonly rowAnimations = new Set<Animation>();
+  private motionScrollTop = 0;
+  private rowBoundsBefore?: ReturnType<StellarLayersPanel["visibleRows"]>;
 
   @property({ type: Boolean }) previewEnabled = false;
   @property({ attribute: false }) previewLayerId?: string;
@@ -54,6 +49,7 @@ export class StellarLayersPanel extends LitElement {
     const row = this.renderRoot.querySelector<HTMLElement>(`[data-layer-id="${CSS.escape(id)}"]`);
     if (!list || !row) return;
     const scroller = list.getBoundingClientRect();
+    this.finishRowMotion();
     const bounds = row.getBoundingClientRect();
     list.scrollTop += bounds.top + bounds.height / 2 - (scroller.top + list.clientHeight / 2);
   }
@@ -80,9 +76,27 @@ export class StellarLayersPanel extends LitElement {
     }
 
     stellar-list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: var(--stellar-min-dense-touch-target);
+      align-content: start;
       min-block-size: 0;
       overflow: auto;
       overscroll-behavior-y: contain;
+    }
+
+    stellar-list[data-preview-enabled] {
+      grid-auto-rows: var(--stellar-min-touch-target);
+    }
+
+    stellar-list-item {
+      content-visibility: auto;
+      contain-intrinsic-block-size: var(--stellar-min-dense-touch-target);
+      transform-origin: top left;
+    }
+
+    [data-preview-enabled] > stellar-list-item {
+      contain-intrinsic-block-size: var(--stellar-min-touch-target);
     }
 
     h2 {
@@ -187,13 +201,66 @@ export class StellarLayersPanel extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.sweep.cancel();
+    this.finishRowMotion();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("previewEnabled")) this.rowMotion.finish();
+    if (changed.has("previewEnabled")) {
+      this.finishRowMotion();
+      if (this.list && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        this.rowBoundsBefore = this.visibleRows(this.list);
+      }
+    }
     if (!this.layers.length || (changed.has("previewEnabled") && !this.previewEnabled)) {
       this.sweep.cancel();
     }
+  }
+
+  private visibleRows(list: HTMLElement): Map<Element, { top: number; height: number }> {
+    const rows = new Map<Element, { top: number; height: number }>();
+    const style = getComputedStyle(list);
+    const height = parseFloat(style.gridAutoRows);
+    if (!(height > 0)) return rows;
+
+    // Grid tracks keep every row the same height, including skipped content.
+    // Read the current scroll position so this also works before a scroll event.
+    const top = parseFloat(style.paddingTop) - list.scrollTop;
+    const first = Math.max(0, Math.floor(-top / height));
+    const end = Math.min(list.children.length, Math.ceil((list.clientHeight - top) / height));
+    for (let index = first; index < end; index++) {
+      rows.set(list.children[index], { top: top + index * height, height });
+    }
+    return rows;
+  }
+
+  protected override updated(): void {
+    const before = this.rowBoundsBefore;
+    this.rowBoundsBefore = undefined;
+    if (!before?.size || !this.list) return;
+
+    const list = this.list;
+    this.motionScrollTop = list.scrollTop;
+    for (const [row, to] of this.visibleRows(list)) {
+      const from = before.get(row);
+      if (!from || (from.top === to.top && from.height === to.height)) continue;
+      const animation = row.animate(
+        [{ transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transform: "none" }],
+        // Material 3 Expressive Fast Spatial web curve.
+        { duration: 350, easing: "cubic-bezier(0.42, 1.67, 0.21, 0.90)" },
+      );
+      this.rowAnimations.add(animation);
+      const forget = () => this.rowAnimations.delete(animation);
+      animation.finished.then(forget, forget);
+    }
+  }
+
+  private finishRowMotion(): void {
+    for (const animation of this.rowAnimations) animation.cancel();
+    this.rowAnimations.clear();
+  }
+
+  private onListScroll(): void {
+    if (this.list.scrollTop !== this.motionScrollTop) this.finishRowMotion();
   }
 
   override render() {
@@ -221,7 +288,12 @@ export class StellarLayersPanel extends LitElement {
           ${this.renderPreviewToggle()}
           <slot name="actions" slot="actions"></slot>
         </stellar-panel-header>
-        <stellar-list role="list" part="list">
+        <stellar-list
+          role="list"
+          part="list"
+          ?data-preview-enabled=${this.previewEnabled}
+          @scroll=${this.onListScroll}
+        >
           ${repeat(this.layers, layer => layer.id, layer => this.renderLayer(layer))}
         </stellar-list>
         <stellar-confirmation-dialog
@@ -263,10 +335,6 @@ export class StellarLayersPanel extends LitElement {
       <stellar-list-item
         role="listitem"
         data-layer-id=${layer.id}
-        ${animate(() => ({
-          guard: () => [this.previewEnabled],
-          disabled: matchMedia("(prefers-reduced-motion: reduce)").matches,
-        }))}
         ?data-finder-highlight=${layer.id === this.highlightedLayer}
         title=${layer.name}
         ?data-hidden-layer=${!layer.visible}
