@@ -93,6 +93,11 @@ export class StellarLayersPanel extends LitElement {
       font-weight: 500;
     }
 
+    stellar-list-item {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--stellar-min-touch-target, 48px);
+    }
+
     stellar-list-item[data-finder-highlight] {
       background: color-mix(in oklab, var(--stellar-primary) 30%, transparent);
     }
