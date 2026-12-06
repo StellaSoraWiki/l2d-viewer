@@ -1,23 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { loadFixture } from "./helpers";
 
-async function enableDecemberUI(page: Page) {
-  await page.route("**/src/feature-flags.ts*", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      body: (await response.text()).replace(
-        /("december-ui":\s*\{\s*defaultValue:\s*)false/,
-        "$1true",
-      ),
-    });
-  });
-}
-
 for (const small of [true, false]) {
   test(`December shell follows the visual keyboard order at ${small ? "small" : "desktop"} width`, async ({ page, browserName }, testInfo) => {
     await page.setViewportSize(small ? { width: 390, height: 844 } : { width: 1280, height: 800 });
-    await enableDecemberUI(page);
+    await page.addInitScript(() => localStorage.setItem("l2d-viewer:edition", "december"));
     await loadFixture(page);
 
     const shell = page.getByTestId("controls");

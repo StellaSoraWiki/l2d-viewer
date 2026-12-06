@@ -1,9 +1,9 @@
-type FlagValue = string | number | boolean;
+export type FlagValue = string | number | boolean;
 
-interface FlagDefinition<T extends FlagValue> {
-  defaultValue: T;
-  visibility: "internal" | "public";
-}
+type FlagDefinition<T extends FlagValue> = { defaultValue: T } & (
+  | { visibility: "internal" }
+  | { visibility: "public"; label: () => string }
+);
 
 interface FeatureFlagValues {
   "december-ui": boolean;
@@ -12,7 +12,7 @@ interface FeatureFlagValues {
 export type FeatureFlag = keyof FeatureFlagValues;
 
 const featureFlags: { [K in FeatureFlag]: FlagDefinition<FeatureFlagValues[K]> } = {
-  "december-ui": { defaultValue: false, visibility: "internal" },
+  "december-ui": { defaultValue: true, visibility: "internal" },
 };
 
 export function getFeatureFlag<K extends FeatureFlag>(flag: K): FeatureFlagValues[K] {
@@ -31,4 +31,24 @@ export function getFeatureFlag<K extends FeatureFlag>(flag: K): FeatureFlagValue
     }
   }
   return defaultValue;
+}
+
+export function getPublicFeatureFlags() {
+  return (Object.keys(featureFlags) as FeatureFlag[]).flatMap(flag => {
+    const definition = featureFlags[flag];
+    return definition.visibility === "public"
+      ? [{ flag, label: definition.label(), value: getFeatureFlag(flag) as FlagValue }]
+      : [];
+  });
+}
+
+export function setPublicFeatureFlag(flag: FeatureFlag, value: FlagValue): void {
+  const definition = featureFlags[flag];
+  if (definition.visibility !== "public" || typeof value !== typeof definition.defaultValue ||
+      (typeof value === "number" && !Number.isFinite(value))) return;
+  try {
+    window.localStorage.setItem(`l2d-viewer:flag:${flag}`, JSON.stringify(value));
+  } catch {
+    // Storage can be unavailable in embedded viewers.
+  }
 }

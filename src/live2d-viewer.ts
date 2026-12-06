@@ -19,6 +19,9 @@ import { LayerFinder } from "./viewport/layer-finder.js";
 import type { FinderChoices } from "./viewport/layer-finder.js";
 import { LayersController } from "./model/layers-controller.js";
 import type { ModelLayer } from "./model/layers-controller.js";
+import { readViewerEdition, saveViewerEdition, type ViewerEdition } from "./layout/viewer-edition.js";
+import "./components/feature-flags-dialog/feature-flags-dialog.js";
+import type { StellarFeatureFlagsDialog } from "./components/feature-flags-dialog/feature-flags-dialog.js";
 import { getFeatureFlag } from "./feature-flags.js";
 import { renderDecemberShell, type ViewerTab } from "./layout/december-shell.js";
 import { decemberShellStyles } from "./layout/december-shell-styles.js";
@@ -182,6 +185,7 @@ export class Live2DViewer extends LitElement {
   private app: Application | null = null;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @state() private playbackLoop = true;
+  @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
@@ -234,10 +238,16 @@ export class Live2DViewer extends LitElement {
 
   static override styles = [modernNormalizeStyles, live2DViewerStyles, decemberShellStyles];
 
-  private readonly decemberUI = getFeatureFlag("december-ui");
+  private readonly decemberAvailable = getFeatureFlag("december-ui");
+  @state() private viewerEdition = readViewerEdition();
+  private editionAtDialogOpen?: ViewerEdition;
+
+  private get decemberUI(): boolean {
+    return this.decemberAvailable && this.viewerEdition === "december";
+  }
   @state() private decemberSmall = false;
   @state() private viewerTab: ViewerTab = "home";
-  private readonly layoutResizeObserver = this.decemberUI
+  private readonly layoutResizeObserver = this.decemberAvailable
     ? new ResizeObserver(() => { this.decemberSmall = this.isSmallScreen(); })
     : undefined;
 
@@ -716,7 +726,7 @@ export class Live2DViewer extends LitElement {
     this.addEventListener("blur", () => this.handleViewportBlur(), { signal: this.abortController.signal });
     const activateCamera = (e: KeyboardEvent) => this.handleViewportKeydown(e);
     this.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (this.shortcutsDialog?.open || e.defaultPrevented || e.isComposing) return;
+      if (this.shortcutsDialog?.open || this.featureFlagsDialog?.open || e.defaultPrevented || e.isComposing) return;
       if (this.findingLayer && e.key === "Escape" &&
         !e.composedPath().some(target => target instanceof HTMLDialogElement && target.open)) {
         e.preventDefault();
@@ -751,6 +761,28 @@ export class Live2DViewer extends LitElement {
   private showShortcutsDialog(invoker: HTMLElement = this, focusSearch = false): void {
     this.handleViewportBlur();
     this.shortcutsDialog?.showModal(invoker, focusSearch);
+  }
+
+  private openFeatureFlags(event: MouseEvent): void {
+    this.editionAtDialogOpen = this.viewerEdition;
+    this.handleViewportBlur();
+    this.featureFlagsDialog?.showModal(event.currentTarget as HTMLElement);
+  }
+
+  private changeViewerEdition(event: CustomEvent<ViewerEdition>): void {
+    this.viewerEdition = event.detail;
+    saveViewerEdition(this.viewerEdition);
+  }
+
+  private async restoreFeatureFlagsFocus(): Promise<void> {
+    if (this.decemberUI) this.viewerTab = "about";
+    await this.updateComplete;
+    const entry = this.renderRoot.querySelector<HTMLElement>("[data-feature-flags-entry]");
+    const advanced = entry?.closest("details");
+    if (advanced) advanced.open = true;
+    if (this.editionAtDialogOpen !== this.viewerEdition || !entry?.matches(":focus-within")) {
+      entry?.focus({ preventScroll: true });
+    }
   }
 
   private updateView(): void {
@@ -1591,6 +1623,11 @@ export class Live2DViewer extends LitElement {
             </stellar-button>
           </div>
     `;
+    const featureFlagsEntry = html`
+      <stellar-button part="button feature-flags-button" data-feature-flags-entry @click=${this.openFeatureFlags}>
+        ${msg("Feature flags")}
+      </stellar-button>
+    `;
     const viewportControls = html`
         <section class="panel" part="panel">
           ${this.decemberUI ? null : exportActions}
@@ -1776,6 +1813,7 @@ export class Live2DViewer extends LitElement {
       />
     </div>
   </div>
+  ${this.decemberUI ? null : featureFlagsEntry}
 </details>
 
     `;
@@ -1807,7 +1845,7 @@ export class Live2DViewer extends LitElement {
 `) : null}
 
     `;
-    const about = html`<stellar-button part="button shortcuts-button" @click=${this.openShortcutsDialog}>
+    const about = html`${this.decemberUI ? featureFlagsEntry : null}<stellar-button part="button shortcuts-button" @click=${this.openShortcutsDialog}>
   ${msg("Keyboard shortcuts")}
 </stellar-button>
 
@@ -1917,6 +1955,11 @@ ${this.finderChoices ? html`
   @shortcuts-search=${(event: CustomEvent<string>) => { this.shortcutSearch = event.detail; }}
   @shortcuts-close=${() => { this.shortcutSearch = ""; }}
 ></stellar-shortcuts-dialog>
+<stellar-feature-flags-dialog
+  .edition=${this.decemberAvailable ? this.viewerEdition : undefined}
+  @edition-change=${this.changeViewerEdition}
+  @feature-flags-close=${this.restoreFeatureFlagsFocus}
+></stellar-feature-flags-dialog>
 
 <input
   id="zipInput"
