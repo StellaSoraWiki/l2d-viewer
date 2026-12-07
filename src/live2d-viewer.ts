@@ -184,6 +184,7 @@ export class Live2DViewer extends LitElement {
 
   private app: Application | null = null;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
+  @query("#viewport") private viewportElement?: HTMLElement;
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
@@ -442,7 +443,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private setupPanListeners(): void {
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return;
 
     let startX = 0,
