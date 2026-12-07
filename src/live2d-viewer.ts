@@ -201,6 +201,7 @@ export class Live2DViewer extends LitElement {
   @state() private findingLayer = false;
   @state() private finderRow?: string;
   @state() private finderChoices?: FinderChoices;
+  @query("#layer-finder-action") private layerFinderAction?: HTMLElement;
   private finderHighlightTimer?: ReturnType<typeof setTimeout>;
   private readonly layerHitTest = new LayerHitTest();
   private readonly layerFinder = new LayerFinder({
@@ -678,7 +679,7 @@ export class Live2DViewer extends LitElement {
     await this.updateComplete;
     if (this.finderChoices !== choices) return;
     const menu = this.renderRoot.querySelector("stellar-layer-finder-menu");
-    await menu?.show(choices.x, choices.y, this.renderRoot.querySelector("#layer-finder-action"));
+    await menu?.show(choices.x, choices.y, this.layerFinderAction ?? null);
   }
 
   private setupZoomListeners(): void {
