@@ -1,12 +1,13 @@
 import { localized, msg } from "@lit/localize";
 import { LitElement, css, html } from "lit";
-import { customElement, property, query } from "lit/decorators.js";
+import { customElement, property, query, queryAll } from "lit/decorators.js";
 
 @localized()
 @customElement("stellar-layer-finder-menu")
 export class StellarLayerFinderMenu extends LitElement {
   @property({ attribute: false }) options: readonly { id: string; name: string }[] = [];
   @query(".choices") private choices!: HTMLElement;
+  @queryAll("button") private menuButtons!: NodeListOf<HTMLButtonElement>;
 
   private readonly listeners = new AbortController();
 
@@ -95,7 +96,7 @@ export class StellarLayerFinderMenu extends LitElement {
       this.requestDismiss(true);
       return;
     }
-    const buttons = Array.from(this.choices.querySelectorAll("button"));
+    const buttons = Array.from(this.menuButtons);
     const current = buttons.indexOf(event.target as HTMLButtonElement);
     const last = buttons.length - 1;
     let next: number;
