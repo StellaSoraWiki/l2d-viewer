@@ -187,6 +187,7 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @query("#viewport") private viewportElement?: HTMLElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -682,7 +683,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private setupZoomListeners(): void {
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return;
 
     container.addEventListener(
