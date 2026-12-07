@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { minifyTemplates } from "./scripts/minify-build.mjs";
 
 export default defineConfig(({ mode }) => {
   if (mode !== "production") {
@@ -7,6 +8,7 @@ export default defineConfig(({ mode }) => {
     };
   }
   return {
+    plugins: [minifyTemplates()],
     build: {
       lib: {
         name: "Live2dViewer",
