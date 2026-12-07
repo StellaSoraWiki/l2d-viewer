@@ -187,6 +187,8 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @query(".december-content") private decemberControls?: HTMLElement;
+  @query("aside") private controlsAside?: HTMLElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -654,7 +656,7 @@ export class Live2DViewer extends LitElement {
     this.finderRow = id;
     if (!id) return;
     const panel = this.renderRoot.querySelector("stellar-layers-panel");
-    const controls = this.renderRoot.querySelector(this.decemberUI ? ".december-content" : "aside");
+    const controls = this.decemberUI ? this.decemberControls : this.controlsAside;
     if (!panel || !controls) return;
     const visible = controls.getBoundingClientRect();
     const section = panel.getBoundingClientRect();
