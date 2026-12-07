@@ -187,6 +187,7 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @query(".framing-overlay") private framingOverlay!: HTMLDivElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -883,7 +884,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private updateFramingOverlay(viewport = this.getVisibleViewportSize()): void {
-    const overlay = this.renderRoot.querySelector<HTMLElement>(".framing-overlay")!;
+    const overlay = this.framingOverlay;
     overlay.hidden = !this.currentModel || !this.showFramingPreview ||
       this.exportResolution === "viewport" || !!this.mediaRecorder;
     if (overlay.hidden) return;
