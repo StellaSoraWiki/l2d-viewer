@@ -187,6 +187,7 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @query("#layer-finder-action") private layerFinderAction?: HTMLElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -645,7 +646,7 @@ export class Live2DViewer extends LitElement {
     clearTimeout(this.finderHighlightTimer);
     this.finderRow = undefined;
     if (restoreFocus && hadChoices) {
-      this.renderRoot.querySelector<HTMLElement>("#layer-finder-action")?.focus({ preventScroll: true });
+      this.layerFinderAction?.focus({ preventScroll: true });
     }
   }
 
