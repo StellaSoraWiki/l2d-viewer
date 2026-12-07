@@ -46,6 +46,7 @@ import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/layers-panel/layers-panel.js";
 import "./components/layer-finder-menu/layer-finder-menu.js";
+import type { StellarLayerFinderMenu } from "./components/layer-finder-menu/layer-finder-menu.js";
 import type { LayerChangeEvent, LayerPreviewIntentEvent } from "./components/layers-panel/layers-panel.js";
 
 import { installLayerPreview } from "./viewport/layer-preview.js";
@@ -187,6 +188,7 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @query("stellar-layer-finder-menu") private layerFinderMenu?: StellarLayerFinderMenu;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -677,8 +679,7 @@ export class Live2DViewer extends LitElement {
     this.finderChoices = choices;
     await this.updateComplete;
     if (this.finderChoices !== choices) return;
-    const menu = this.renderRoot.querySelector("stellar-layer-finder-menu");
-    await menu?.show(choices.x, choices.y, this.renderRoot.querySelector("#layer-finder-action"));
+    await this.layerFinderMenu?.show(choices.x, choices.y, this.renderRoot.querySelector("#layer-finder-action"));
   }
 
   private setupZoomListeners(): void {
