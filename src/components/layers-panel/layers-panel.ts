@@ -50,7 +50,7 @@ export class StellarLayersPanel extends LitElement {
   @property({ attribute: false }) highlightedLayer?: string;
 
   centerLayer(id: string): void {
-    const list = this.renderRoot.querySelector("stellar-list");
+    const list = this.list;
     const row = this.renderRoot.querySelector<HTMLElement>(`[data-layer-id="${CSS.escape(id)}"]`);
     if (!list || !row) return;
     const scroller = list.getBoundingClientRect();
