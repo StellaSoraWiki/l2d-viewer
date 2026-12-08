@@ -46,7 +46,7 @@ import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/layers-panel/layers-panel.js";
 import "./components/layer-finder-menu/layer-finder-menu.js";
-import type { LayerChangeEvent, LayerPreviewIntentEvent } from "./components/layers-panel/layers-panel.js";
+import type { LayerChangeEvent, LayerPreviewIntentEvent, StellarLayersPanel } from "./components/layers-panel/layers-panel.js";
 
 import { installLayerPreview } from "./viewport/layer-preview.js";
 import { LayerPreviewSelection } from "./viewport/layer-preview-selection.js";
@@ -184,9 +184,13 @@ export class Live2DViewer extends LitElement {
 
   private app: Application | null = null;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
+  @query("#viewport") private viewportElement?: HTMLElement;
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
+  @query("[data-feature-flags-entry]") private featureFlagsEntry?: HTMLElement;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @query("#zipInput") private zipInputElement?: HTMLInputElement;
+  @query("stellar-layers-panel") private layersPanel?: StellarLayersPanel;
   @query(".december-content") private decemberControls?: HTMLElement;
   @query("aside") private controlsAside?: HTMLElement;
   @state() private shortcutSearch = "";
@@ -203,6 +207,7 @@ export class Live2DViewer extends LitElement {
   @state() private findingLayer = false;
   @state() private finderRow?: string;
   @state() private finderChoices?: FinderChoices;
+  @query("#layer-finder-action") private layerFinderAction?: HTMLElement;
   private finderHighlightTimer?: ReturnType<typeof setTimeout>;
   private readonly layerHitTest = new LayerHitTest();
   private readonly layerFinder = new LayerFinder({
@@ -360,7 +365,7 @@ export class Live2DViewer extends LitElement {
 
   private initPixi(): Promise<void> {
     if (this.pixiInit) return this.pixiInit;
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return Promise.resolve();
 
     const options = {
@@ -444,7 +449,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private setupPanListeners(): void {
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return;
 
     let startX = 0,
@@ -623,7 +628,7 @@ export class Live2DViewer extends LitElement {
     const model = this.currentModel;
     const app = this.app;
     if (!app || !(model?.internalModel instanceof CubismInternalModel)) return [];
-    const viewport = this.renderRoot.querySelector("#viewport")!.getBoundingClientRect();
+    const viewport = this.viewportElement!.getBoundingClientRect();
     if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.top + this.getVisibleViewportSize().height) return [];
     return this.layerHitTest.at(model as Live2DModel<CubismInternalModel>, app.canvas, app.renderer.screen, x, y);
   }
@@ -647,7 +652,7 @@ export class Live2DViewer extends LitElement {
     clearTimeout(this.finderHighlightTimer);
     this.finderRow = undefined;
     if (restoreFocus && hadChoices) {
-      this.renderRoot.querySelector<HTMLElement>("#layer-finder-action")?.focus({ preventScroll: true });
+      this.layerFinderAction?.focus({ preventScroll: true });
     }
   }
 
@@ -655,7 +660,7 @@ export class Live2DViewer extends LitElement {
     if (this.finderRow === id) return;
     this.finderRow = id;
     if (!id) return;
-    const panel = this.renderRoot.querySelector("stellar-layers-panel");
+    const panel = this.layersPanel;
     const controls = this.decemberUI ? this.decemberControls : this.controlsAside;
     if (!panel || !controls) return;
     const visible = controls.getBoundingClientRect();
@@ -680,11 +685,11 @@ export class Live2DViewer extends LitElement {
     await this.updateComplete;
     if (this.finderChoices !== choices) return;
     const menu = this.renderRoot.querySelector("stellar-layer-finder-menu");
-    await menu?.show(choices.x, choices.y, this.renderRoot.querySelector("#layer-finder-action"));
+    await menu?.show(choices.x, choices.y, this.layerFinderAction ?? null);
   }
 
   private setupZoomListeners(): void {
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return;
 
     container.addEventListener(
@@ -751,7 +756,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private openImportFile(): void {
-    this.shadowRoot?.querySelector<HTMLInputElement>("#zipInput")?.click();
+    this.zipInputElement?.click();
   }
 
   private setupKeyboardShortcuts(): void {
@@ -811,7 +816,7 @@ export class Live2DViewer extends LitElement {
   private async restoreFeatureFlagsFocus(): Promise<void> {
     if (this.decemberUI) this.viewerTab = "about";
     await this.updateComplete;
-    const entry = this.renderRoot.querySelector<HTMLElement>("[data-feature-flags-entry]");
+    const entry = this.featureFlagsEntry;
     const advanced = entry?.closest("details");
     if (advanced) advanced.open = true;
     if (this.decemberAtDialogOpen !== this.decemberUI || !entry?.matches(":focus-within")) {
@@ -846,7 +851,7 @@ export class Live2DViewer extends LitElement {
 
   private getVisibleViewportSize(): ExportDimensions {
     const height = this.isSmallScreen()
-      ? this.renderRoot.querySelector("aside")!.getBoundingClientRect().top - this.getBoundingClientRect().top
+      ? this.controlsAside!.getBoundingClientRect().top - this.getBoundingClientRect().top
       : this.clientHeight;
     return { width: this.clientWidth, height: Math.max(0, height) };
   }
