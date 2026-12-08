@@ -362,7 +362,7 @@ export class Live2DViewer extends LitElement {
 
   private initPixi(): Promise<void> {
     if (this.pixiInit) return this.pixiInit;
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return Promise.resolve();
 
     const options = {
