@@ -686,7 +686,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private setupZoomListeners(): void {
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return;
 
     container.addEventListener(
