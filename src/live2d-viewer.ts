@@ -183,8 +183,8 @@ export class Live2DViewer extends LitElement {
   @property({ type: Number }) panY: number = 0;
 
   private app: Application | null = null;
-  @query("#viewport") private viewportElement?: HTMLElement;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
+  @query("#viewport") private viewportElement?: HTMLElement;
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("[data-feature-flags-entry]") private featureFlagsEntry?: HTMLElement;
@@ -446,7 +446,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private setupPanListeners(): void {
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return;
 
     let startX = 0,
