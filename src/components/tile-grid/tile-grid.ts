@@ -1,6 +1,6 @@
 import { localized, msg } from "@lit/localize";
 import { css, html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 
 import { modernNormalizeStyles } from "../../styles/modern-normalize-styles.js";
 import { getNextGridIndex, getSelectionChange } from "./tile-grid-navigation.js";
@@ -113,13 +113,12 @@ export class StellarTileGrid extends LitElement {
     }
   }
 
-  private getSlot(): HTMLSlotElement | null {
-    return this.shadowRoot?.querySelector("slot") ?? null;
-  }
+  @query("slot")
+  private tileSlot!: HTMLSlotElement | null;
 
   private getItems(): HTMLElement[] {
     return (
-      this.getSlot()
+      this.tileSlot
         ?.assignedElements({ flatten: true })
         .filter(
           (element): element is HTMLElement =>
