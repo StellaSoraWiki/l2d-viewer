@@ -183,6 +183,7 @@ export class Live2DViewer extends LitElement {
   @property({ type: Number }) panY: number = 0;
 
   private app: Application | null = null;
+  @query("#viewport") private viewportElement?: HTMLElement;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
@@ -621,7 +622,7 @@ export class Live2DViewer extends LitElement {
     const model = this.currentModel;
     const app = this.app;
     if (!app || !(model?.internalModel instanceof CubismInternalModel)) return [];
-    const viewport = this.renderRoot.querySelector("#viewport")!.getBoundingClientRect();
+    const viewport = this.viewportElement!.getBoundingClientRect();
     if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.top + this.getVisibleViewportSize().height) return [];
     return this.layerHitTest.at(model as Live2DModel<CubismInternalModel>, app.canvas, app.renderer.screen, x, y);
   }
