@@ -46,7 +46,7 @@ import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/layers-panel/layers-panel.js";
 import "./components/layer-finder-menu/layer-finder-menu.js";
-import type { LayerChangeEvent, LayerPreviewIntentEvent } from "./components/layers-panel/layers-panel.js";
+import type { LayerChangeEvent, LayerPreviewIntentEvent, StellarLayersPanel } from "./components/layers-panel/layers-panel.js";
 
 import { installLayerPreview } from "./viewport/layer-preview.js";
 import { LayerPreviewSelection } from "./viewport/layer-preview-selection.js";
@@ -183,6 +183,7 @@ export class Live2DViewer extends LitElement {
   @property({ type: Number }) panY: number = 0;
 
   private app: Application | null = null;
+  @query(".framing-overlay") private framingOverlay!: HTMLDivElement;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @query("#viewport") private viewportElement?: HTMLElement;
   @state() private playbackLoop = true;
@@ -190,7 +191,7 @@ export class Live2DViewer extends LitElement {
   @query("[data-feature-flags-entry]") private featureFlagsEntry?: HTMLElement;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @query("#zipInput") private zipInputElement?: HTMLInputElement;
-  @query(".framing-overlay") private framingOverlay!: HTMLDivElement;
+  @query("stellar-layers-panel") private layersPanel?: StellarLayersPanel;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -363,7 +364,7 @@ export class Live2DViewer extends LitElement {
 
   private initPixi(): Promise<void> {
     if (this.pixiInit) return this.pixiInit;
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return Promise.resolve();
 
     const options = {
@@ -658,7 +659,7 @@ export class Live2DViewer extends LitElement {
     if (this.finderRow === id) return;
     this.finderRow = id;
     if (!id) return;
-    const panel = this.renderRoot.querySelector("stellar-layers-panel");
+    const panel = this.layersPanel;
     const controls = this.renderRoot.querySelector(this.decemberUI ? ".december-content" : "aside");
     if (!panel || !controls) return;
     const visible = controls.getBoundingClientRect();
