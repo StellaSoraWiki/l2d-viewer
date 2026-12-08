@@ -183,11 +183,13 @@ export class Live2DViewer extends LitElement {
   @property({ type: Number }) panY: number = 0;
 
   private app: Application | null = null;
+  @query("#viewport") private viewportElement?: HTMLElement;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
+  @query("[data-feature-flags-entry]") private featureFlagsEntry?: HTMLElement;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
-  @query("#layer-finder-action") private layerFinderAction?: HTMLElement;
+  @query("#zipInput") private zipInputElement?: HTMLInputElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -202,6 +204,7 @@ export class Live2DViewer extends LitElement {
   @state() private findingLayer = false;
   @state() private finderRow?: string;
   @state() private finderChoices?: FinderChoices;
+  @query("#layer-finder-action") private layerFinderAction?: HTMLElement;
   private finderHighlightTimer?: ReturnType<typeof setTimeout>;
   private readonly layerHitTest = new LayerHitTest();
   private readonly layerFinder = new LayerFinder({
@@ -622,7 +625,7 @@ export class Live2DViewer extends LitElement {
     const model = this.currentModel;
     const app = this.app;
     if (!app || !(model?.internalModel instanceof CubismInternalModel)) return [];
-    const viewport = this.renderRoot.querySelector("#viewport")!.getBoundingClientRect();
+    const viewport = this.viewportElement!.getBoundingClientRect();
     if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.top + this.getVisibleViewportSize().height) return [];
     return this.layerHitTest.at(model as Live2DModel<CubismInternalModel>, app.canvas, app.renderer.screen, x, y);
   }
@@ -679,7 +682,7 @@ export class Live2DViewer extends LitElement {
     await this.updateComplete;
     if (this.finderChoices !== choices) return;
     const menu = this.renderRoot.querySelector("stellar-layer-finder-menu");
-    await menu?.show(choices.x, choices.y, this.renderRoot.querySelector("#layer-finder-action"));
+    await menu?.show(choices.x, choices.y, this.layerFinderAction ?? null);
   }
 
   private setupZoomListeners(): void {
@@ -750,7 +753,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private openImportFile(): void {
-    this.shadowRoot?.querySelector<HTMLInputElement>("#zipInput")?.click();
+    this.zipInputElement?.click();
   }
 
   private setupKeyboardShortcuts(): void {
@@ -810,7 +813,7 @@ export class Live2DViewer extends LitElement {
   private async restoreFeatureFlagsFocus(): Promise<void> {
     if (this.decemberUI) this.viewerTab = "about";
     await this.updateComplete;
-    const entry = this.renderRoot.querySelector<HTMLElement>("[data-feature-flags-entry]");
+    const entry = this.featureFlagsEntry;
     const advanced = entry?.closest("details");
     if (advanced) advanced.open = true;
     if (this.decemberAtDialogOpen !== this.decemberUI || !entry?.matches(":focus-within")) {
