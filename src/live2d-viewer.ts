@@ -187,6 +187,7 @@ export class Live2DViewer extends LitElement {
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
+  @query("[data-feature-flags-entry]") private featureFlagsEntry?: HTMLElement;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @query("#zipInput") private zipInputElement?: HTMLInputElement;
   @state() private shortcutSearch = "";
@@ -812,7 +813,7 @@ export class Live2DViewer extends LitElement {
   private async restoreFeatureFlagsFocus(): Promise<void> {
     if (this.decemberUI) this.viewerTab = "about";
     await this.updateComplete;
-    const entry = this.renderRoot.querySelector<HTMLElement>("[data-feature-flags-entry]");
+    const entry = this.featureFlagsEntry;
     const advanced = entry?.closest("details");
     if (advanced) advanced.open = true;
     if (this.decemberAtDialogOpen !== this.decemberUI || !entry?.matches(":focus-within")) {
