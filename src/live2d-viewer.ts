@@ -649,7 +649,7 @@ export class Live2DViewer extends LitElement {
     clearTimeout(this.finderHighlightTimer);
     this.finderRow = undefined;
     if (restoreFocus && hadChoices) {
-      this.renderRoot.querySelector<HTMLElement>("#layer-finder-action")?.focus({ preventScroll: true });
+      this.layerFinderAction?.focus({ preventScroll: true });
     }
   }
 
