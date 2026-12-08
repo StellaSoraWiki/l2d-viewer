@@ -46,7 +46,7 @@ import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/layers-panel/layers-panel.js";
 import "./components/layer-finder-menu/layer-finder-menu.js";
-import type { LayerChangeEvent, LayerPreviewIntentEvent } from "./components/layers-panel/layers-panel.js";
+import type { LayerChangeEvent, LayerPreviewIntentEvent, StellarLayersPanel } from "./components/layers-panel/layers-panel.js";
 
 import { installLayerPreview } from "./viewport/layer-preview.js";
 import { LayerPreviewSelection } from "./viewport/layer-preview-selection.js";
@@ -190,6 +190,7 @@ export class Live2DViewer extends LitElement {
   @query("[data-feature-flags-entry]") private featureFlagsEntry?: HTMLElement;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @query("#zipInput") private zipInputElement?: HTMLInputElement;
+  @query("stellar-layers-panel") private layersPanel?: StellarLayersPanel;
   @query("aside") private controlsAside?: HTMLElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
@@ -363,7 +364,7 @@ export class Live2DViewer extends LitElement {
 
   private initPixi(): Promise<void> {
     if (this.pixiInit) return this.pixiInit;
-    const container = this.shadowRoot?.querySelector("#viewport");
+    const container = this.viewportElement;
     if (!container) return Promise.resolve();
 
     const options = {
@@ -658,7 +659,7 @@ export class Live2DViewer extends LitElement {
     if (this.finderRow === id) return;
     this.finderRow = id;
     if (!id) return;
-    const panel = this.renderRoot.querySelector("stellar-layers-panel");
+    const panel = this.layersPanel;
     const controls = this.renderRoot.querySelector(this.decemberUI ? ".december-content" : "aside");
     if (!panel || !controls) return;
     const visible = controls.getBoundingClientRect();
