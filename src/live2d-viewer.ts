@@ -293,7 +293,7 @@ export class Live2DViewer extends LitElement {
       if (this.rootResizeObserver) {
         this.rootResizeObserver.disconnect();
         this.rootResizeObserver.observe(this);
-        const controls = this.renderRoot.querySelector("aside");
+        const controls = this.controlsAside;
         if (controls) this.rootResizeObserver.observe(controls);
       }
     }
