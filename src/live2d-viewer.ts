@@ -188,6 +188,7 @@ export class Live2DViewer extends LitElement {
   @state() private playbackLoop = true;
   @query("stellar-feature-flags-dialog") private featureFlagsDialog?: StellarFeatureFlagsDialog;
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
+  @query("#zipInput") private zipInputElement?: HTMLInputElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -750,7 +751,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private openImportFile(): void {
-    this.shadowRoot?.querySelector<HTMLInputElement>("#zipInput")?.click();
+    this.zipInputElement?.click();
   }
 
   private setupKeyboardShortcuts(): void {
