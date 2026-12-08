@@ -8,6 +8,7 @@ export class StellarLayerFinderMenu extends LitElement {
   @property({ attribute: false }) options: readonly { id: string; name: string }[] = [];
   @query(".choices") private choices!: HTMLElement;
   @queryAll("button") private menuButtons!: NodeListOf<HTMLButtonElement>;
+  @query("button") private firstMenuButton!: HTMLButtonElement;
 
   private readonly listeners = new AbortController();
 
@@ -87,7 +88,7 @@ export class StellarLayerFinderMenu extends LitElement {
       const path = event.composedPath();
       if (!path.includes(menu) && (!trigger || !path.includes(trigger))) this.requestDismiss(false);
     }, { signal: this.listeners.signal });
-    menu.querySelector("button")?.focus({ preventScroll: true });
+    this.firstMenuButton?.focus({ preventScroll: true });
   }
 
   private keydown(event: KeyboardEvent): void {
