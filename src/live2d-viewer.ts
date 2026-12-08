@@ -46,6 +46,7 @@ import type { TileGridSelectDetail } from "./components/tile-grid/tile-grid.js";
 import "./components/tile-item/tile-item.js";
 import "./components/layers-panel/layers-panel.js";
 import "./components/layer-finder-menu/layer-finder-menu.js";
+import type { StellarLayerFinderMenu } from "./components/layer-finder-menu/layer-finder-menu.js";
 import type { LayerChangeEvent, LayerPreviewIntentEvent, StellarLayersPanel } from "./components/layers-panel/layers-panel.js";
 
 import { installLayerPreview } from "./viewport/layer-preview.js";
@@ -204,6 +205,7 @@ export class Live2DViewer extends LitElement {
   @state() private heldPreviewLayerId?: string;
   private readonly layerPreview = new LayerPreviewSelection();
   private renderingExport = false;
+  @query("stellar-layer-finder-menu") private layerFinderMenu?: StellarLayerFinderMenu;
   @state() private findingLayer = false;
   @state() private finderRow?: string;
   @state() private finderChoices?: FinderChoices;
@@ -684,8 +686,7 @@ export class Live2DViewer extends LitElement {
     this.finderChoices = choices;
     await this.updateComplete;
     if (this.finderChoices !== choices) return;
-    const menu = this.renderRoot.querySelector("stellar-layer-finder-menu");
-    await menu?.show(choices.x, choices.y, this.layerFinderAction ?? null);
+    await this.layerFinderMenu?.show(choices.x, choices.y, this.layerFinderAction ?? null);
   }
 
   private setupZoomListeners(): void {
