@@ -406,7 +406,7 @@ export class Live2DViewer extends LitElement {
       this.resizeRenderer();
       this.rootResizeObserver = new ResizeObserver(() => this.resizeRenderer());
       this.rootResizeObserver.observe(this);
-      this.rootResizeObserver.observe(this.renderRoot.querySelector("aside")!);
+      if (this.controlsAside) this.rootResizeObserver.observe(this.controlsAside);
     }).catch(error => {
       if (this.pixiInit === init) this.pixiInit = null;
       console.error(error);
