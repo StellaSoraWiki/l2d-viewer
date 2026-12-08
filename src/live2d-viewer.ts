@@ -193,6 +193,7 @@ export class Live2DViewer extends LitElement {
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @query("#zipInput") private zipInputElement?: HTMLInputElement;
   @query("stellar-layers-panel") private layersPanel?: StellarLayersPanel;
+  @query(".december-content") private decemberControls?: HTMLElement;
   @query("aside") private controlsAside?: HTMLElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
@@ -663,7 +664,7 @@ export class Live2DViewer extends LitElement {
     this.finderRow = id;
     if (!id) return;
     const panel = this.layersPanel;
-    const controls = this.renderRoot.querySelector(this.decemberUI ? ".december-content" : "aside");
+    const controls = this.decemberUI ? this.decemberControls : this.controlsAside;
     if (!panel || !controls) return;
     const visible = controls.getBoundingClientRect();
     const section = panel.getBoundingClientRect();
