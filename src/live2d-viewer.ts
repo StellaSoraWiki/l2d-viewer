@@ -191,6 +191,7 @@ export class Live2DViewer extends LitElement {
   @query("stellar-shortcuts-dialog") private shortcutsDialog?: StellarShortcutsDialog;
   @query("#zipInput") private zipInputElement?: HTMLInputElement;
   @query("stellar-layers-panel") private layersPanel?: StellarLayersPanel;
+  @query("aside") private controlsAside?: HTMLElement;
   @state() private shortcutSearch = "";
   private playbackController?: PlaybackController;
   private playbackSnapshot: PlaybackSnapshot = { currentTime: 0, duration: 0, playing: false };
@@ -849,7 +850,7 @@ export class Live2DViewer extends LitElement {
 
   private getVisibleViewportSize(): ExportDimensions {
     const height = this.isSmallScreen()
-      ? this.renderRoot.querySelector("aside")!.getBoundingClientRect().top - this.getBoundingClientRect().top
+      ? this.controlsAside!.getBoundingClientRect().top - this.getBoundingClientRect().top
       : this.clientHeight;
     return { width: this.clientWidth, height: Math.max(0, height) };
   }
