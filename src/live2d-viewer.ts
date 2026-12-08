@@ -183,6 +183,7 @@ export class Live2DViewer extends LitElement {
   @property({ type: Number }) panY: number = 0;
 
   private app: Application | null = null;
+  @query(".framing-overlay") private framingOverlay!: HTMLDivElement;
   @query("stellar-playback-bar") private playbackBar?: StellarPlaybackBar;
   @query("#viewport") private viewportElement?: HTMLElement;
   @state() private playbackLoop = true;
@@ -889,7 +890,7 @@ export class Live2DViewer extends LitElement {
   }
 
   private updateFramingOverlay(viewport = this.getVisibleViewportSize()): void {
-    const overlay = this.renderRoot.querySelector<HTMLElement>(".framing-overlay")!;
+    const overlay = this.framingOverlay;
     overlay.hidden = !this.currentModel || !this.showFramingPreview ||
       this.exportResolution === "viewport" || !!this.mediaRecorder;
     if (overlay.hidden) return;
